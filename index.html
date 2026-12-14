@@ -173,6 +173,27 @@ canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block;touch
 .gamble-sub{margin-top:18px;border-top:1px dashed var(--line);padding-top:14px}
 .gamble-sub h4{margin:0 0 2px;font-size:16px;color:var(--ink)}
 .save-note{color:var(--rad);font-size:12px;font-weight:900;margin-top:6px}
+/* ---------- mode select / daily / npc / achievements ---------- */
+.mode-select{display:flex;gap:6px;width:min(420px,100%);margin:12px auto 0}
+.mode-select button{flex:1;background:var(--panel2);color:var(--muted);border:1px solid var(--line);border-radius:12px;font-weight:900;font-size:14px;padding:10px 2px;min-height:52px;line-height:1.35}
+.mode-select button small{display:block;font-size:10px;font-weight:700}
+.mode-select button.sel{background:var(--accent);color:#221a04;border-color:#8a6d0d}
+.mode-select button.sel-hard{background:#ff9a1f;border-color:#8a4d0d;color:#2b1602}
+.mode-select button.sel-nightmare{background:#ff2e63;border-color:#7a1030;color:#fff}
+.mode-select button:disabled{opacity:.45}
+.mode-note{color:var(--muted);font-size:12px;font-weight:700;margin-top:6px;line-height:1.6}
+#dailyBtn{border-color:#6b5510}
+.npc-box{width:min(560px,100%);background:linear-gradient(180deg,#1e1a12,#171208);border:1px solid var(--line);border-radius:14px;text-align:left;padding:12px 14px;margin-top:10px}
+.npc-box .npc-name{font-weight:900;color:var(--accent);font-size:14px}
+.npc-box .npc-line{font-size:14px;line-height:1.75;margin:4px 0 8px;color:#e6d9b8}
+.npc-box button{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:10px;font-weight:900;padding:8px 14px;font-size:13px;min-height:44px}
+.ach-list{width:min(480px,100%);margin:6px auto 0;text-align:left}
+.ach-row{display:flex;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:9px 13px;margin-bottom:6px;opacity:.45}
+.ach-row.got{opacity:1;border-color:#6b5510}
+.ach-row .ai{font-size:22px;flex:none;width:32px;text-align:center}
+.ach-row b{font-size:14px;display:block}
+.ach-row small{color:var(--muted);font-size:12px;line-height:1.5;display:block}
+.rank-mode{font-weight:900;font-size:11px;letter-spacing:.05em}
 </style>
 </head>
 <body>
@@ -219,7 +240,12 @@ canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block;touch
 <div class="story-box"><b>― 物語 ―</b><br>核の炎が世界を焼いてから、荒野では水が金より重くなった。伝説の「緑の泉」を独占し、人々から水を奪う支配者<b>ウェイストランド・タイラント</b>。あんたは泉を探して荒野を渡る流れ者。キャンプの火を頼りに、100の戦場を越えてタイラントの喉元へ辿り着け。</div>
 <button class="big-btn" id="continueBtn" style="display:none;margin-bottom:10px">▶ つづきから</button>
 <button class="big-btn" id="startBtn">▶ 荒野へ出る（はじめから）</button>
-<button class="ghost-btn" id="rankBtn">🏆 ランキングを見る</button>
+<div class="mode-select" id="modeSelect"></div>
+<p class="mode-note" id="modeNote"></p>
+<button class="ghost-btn" id="dailyBtn">📅 日替わりチャレンジ</button>
+<p class="mode-note" id="dailyLine"></p>
+<button class="ghost-btn" id="rankBtn">🏆 ランキング・実績を見る</button>
+<p class="best" id="titleLine"></p>
 <p class="best" id="bestLine"></p>
 <div class="howto">
 <h2>🎯 目的：STAGE 100の支配者を倒せ</h2>
@@ -238,6 +264,10 @@ canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block;touch
 <li>キャンプは<b>タブ式</b>（武器／防具／能力／特殊／料理／賭博／宿）。買える物があるタブには<b>NEW!</b>が付く。<b>料理</b>は次のステージだけ効く食事バフで、<b>最大3品まで重ね食いでき効果も重なる</b>。賭博は<b>スロット・ポーカー・サイコロ大小</b>の3種。そして<b>宿の女性</b>（いつでも200固定で抱き放題。オマケで、回数だけ数える）。</li>
 <li>時々<b>ステージイベント</b>が起きる：お宝ラッシュ（お金アップ）／砂嵐（敵が鈍る）／大群襲来（敵増・クリアボーナス）など。</li>
 <li><b>死んだら終わり</b>。記録はランキングに残る：到達ステージ／スコア／撃破数／抱いた女の数。</li>
+<li><b>難易度モード</b>：STAGE 100をクリアすると<b>HARD</b>、HARDで100をクリアすると<b>NIGHTMARE</b>が解放される。タイトルで選べて、敵の数・硬さ・痛さが上がる代わりにお金とスコアも増える。ランキングにはモードが表示される。</li>
+<li><b>日替わりチャレンジ</b>：日付で決まる特殊ルール（お金2倍、スコア3倍など）で挑むモード。タイトルから開始できる。</li>
+<li>時々<b>名前付きエリート敵</b>が現れる。倒すと大金と回復＆パワーアップが確定で出る。</li>
+<li>戦場の<b>地形は10ステージごとに変化</b>する（廃墟／砂漠／工場／地下）。キャンプでは<b>NPCと会話</b>でき、武器には<b>改造（属性弾・貫通など）</b>を付けられる。<b>実績と称号</b>はランキング画面で確認できる。</li>
 </ul>
 </div>
 </div>
@@ -261,6 +291,7 @@ canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block;touch
 </div>
 
 <div class="story-box" id="campStory"></div>
+<div class="npc-box" id="npcBox"><span class="npc-name" id="npcName"></span><p class="npc-line" id="npcLine"></p><button type="button" id="npcBtn">💬 話しかける</button></div>
 <div class="save-note">💾 オートセーブ済み ― ブラウザを閉じても「つづきから」でこのキャンプに戻れる</div>
 <div class="camp-tabs" id="campTabs">
 <button type="button" data-tab="weapon" class="sel">🔫 武器<span class="new-badge">NEW!</span></button>
@@ -277,6 +308,11 @@ canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block;touch
 <h3>🔫 武器商</h3>
 <p class="note">上位の段階はステージ進行で解禁される（🔒に解禁ステージ表示）。「1秒ダメ」と<b>射程</b>が大きいほど強い。安い武器は射程が短く、近づかないと当たらない。買うと今の武器と入れ替わる。</p>
 <div id="weaponShop"></div>
+</div>
+<div class="camp-sec">
+<h3>🔧 武器改造（ガンスミス）</h3>
+<p class="note">今の武器に改造を付ける。<b>武器を買い替えても改造は引き継がれる</b>。属性弾（炎／氷／雷）は1つだけ装着でき、買い替えると入れ替わる。</p>
+<div id="modShop"></div>
 </div>
 
 </div>
@@ -386,6 +422,9 @@ canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block;touch
 <button data-k="women">抱いた女の数</button>
 </div>
 <div class="rank-list" id="rankList"></div>
+<h2 class="big" style="color:var(--accent);margin-top:22px">🏅 実績と称号</h2>
+<p class="sub" id="achTitleLine"></p>
+<div class="ach-list" id="achList"></div>
 <button class="ghost-btn" id="rankBackBtn">タイトルに戻る</button>
 </div>
 </div>
@@ -419,6 +458,7 @@ canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block;touch
 <p class="end-line">人々はキャンプに集い、火を囲み、笑い合う。</p>
 <p class="end-line">あんたの戦いは、伝説になった。</p>
 <p class="end-line">――だが荒野は広い。まだ見ぬ敵が、どこかで目を覚ましている。</p>
+<p class="end-line" id="endUnlock" style="color:var(--accent);font-weight:900"></p>
 <div class="stat-grid" id="endStats" style="opacity:0;transition:opacity 1s">
 <div><small>到達ステージ</small><b id="enStage">100</b></div>
 <div><small>スコア</small><b id="enScore">0</b></div>
@@ -617,6 +657,168 @@ var STORY={
 };
 function storyFor(stage){return STORY[stage]||null}
 
+/* ================= difficulty modes ================= */
+var DIFFS={
+normal:{id:"normal",name:"NORMAL",desc:"標準の荒野",count:1,hp:1,dmg:1,caps:1,score:1,elite:0.12,color:"#b8a888"},
+hard:{id:"hard",name:"HARD",desc:"敵が増え、硬く痛い。報酬1.6倍",count:1.35,hp:1.6,dmg:1.4,caps:1.6,score:1.6,elite:0.18,color:"#ff9a1f"},
+nightmare:{id:"nightmare",name:"NIGHTMARE",desc:"悪夢の荒野。報酬2.5倍",count:1.7,hp:2.6,dmg:1.9,caps:2.5,score:2.5,elite:0.25,color:"#ff2e63"}
+};
+var MODES_KEY="wasteland-looter-modes-v1";
+function loadModes(){try{var m=JSON.parse(store.get(MODES_KEY)||"{}");return m&&typeof m==="object"?m:{}}catch(e){return{}}}
+function saveModes(m){try{store.set(MODES_KEY,JSON.stringify(m))}catch(e){}}
+function modeUnlocked(diff){
+if(diff==="normal")return true;
+var m=loadModes();if(m[diff])return true;
+var runs=loadRuns(),i;
+for(i=0;i<runs.length;i++){
+if(diff==="hard"&&runs[i].stage>=100&&(!runs[i].mode||runs[i].mode==="normal"))return true;
+if(diff==="nightmare"&&runs[i].stage>=100&&runs[i].mode==="hard")return true;
+}
+var sv=loadSave();
+if(sv&&sv.clearedGame){
+if(diff==="hard"&&(!sv.diff||sv.diff==="normal"))return true;
+if(diff==="nightmare"&&sv.diff==="hard")return true;
+}
+return false;
+}
+var selDiff=(function(){var m=loadModes();return m.selected&&DIFFS[m.selected]?m.selected:"normal"})();
+
+/* ================= terrain biomes (change every 10 stages) ================= */
+var BIOMES=[
+{name:"廃墟の広場",ground:"#2e2a20",tile:"#332e23",kinds:["crate","barrel","car","rock"]},
+{name:"砂漠のオアシス跡",ground:"#4a3b26",tile:"#55452d",kinds:["rock","crate","barrel","rock"]},
+{name:"放棄された工場",ground:"#26282c",tile:"#2f3239",kinds:["crate","barrel","crate","car"]},
+{name:"地下シェルター跡",ground:"#1c1e23",tile:"#24262e",kinds:["crate","rock","barrel","crate"]}
+];
+function biomeFor(stage){return BIOMES[Math.floor((stage-1)/10)%4]}
+
+/* ================= named elites ================= */
+var ELITE_NAMES=["血塗れのジャック","片目のモーゼス","砂嵐のヴェラ","鉄仮面のゴロー","毒牙のサソリ王","墓荒らしのレム","狂犬ドミノ","錆びた巨人バルク","夜叉のカグラ","爆弾魔ピート","不死身のゾンビ王","黄金のレイダー長"];
+
+/* ================= weapon mods ================= */
+var MODS=[
+{id:"bigbore",icon:"🧨",name:"大口径化",price:900,unlock:10,desc:"ダメージ +20%"},
+{id:"barrel",icon:"🎯",name:"ロングバレル",price:800,unlock:14,desc:"射程 +25%"},
+{id:"motor",icon:"⚙️",name:"高速モーター",price:900,unlock:18,desc:"連射速度 +12%"},
+{id:"fire",icon:"🔥",name:"焼夷弾（炎属性）",price:1200,unlock:22,element:true,desc:"命中した敵が3秒間燃えて継続ダメージ"},
+{id:"ice",icon:"❄️",name:"凍結弾（氷属性）",price:1200,unlock:22,element:true,desc:"命中した敵の動きが2.5秒間鈍る（速度-45%）"},
+{id:"pierceMod",icon:"➶",name:"貫通モジュール",price:1600,unlock:30,desc:"弾が常に敵を貫通する"},
+{id:"volt",icon:"⚡",name:"電撃弾（雷属性）",price:1500,unlock:40,element:true,desc:"命中時、近くの敵1体にも電撃（ダメージの40%）"}
+];
+
+/* ================= daily challenge ================= */
+var DAILY_RULES=[
+{id:"gold",name:"💰 ゴールドラッシュ",desc:"お金2倍／敵HP+50%",capsMul:2,enemyHpMul:1.5},
+{id:"score",name:"⭐ スコアアタック",desc:"スコア3倍／回復アイテムが出ない",scoreMul:3,noHeal:true},
+{id:"swift",name:"💨 疾風の荒野",desc:"敵の速度+25%／お金+80%",enemySpdMul:1.25,capsMul:1.8},
+{id:"glass",name:"💥 ガラスの大砲",desc:"与ダメージ+60%／敵の攻撃+60%",atkMul:1.6,enemyDmgMul:1.6},
+{id:"horde",name:"👹 大群の日",desc:"敵の数+60%／スコア+80%",countMul:1.6,scoreMul:1.8},
+{id:"bossrush",name:"👑 ボスの日",desc:"ボスHP-40%／お金+50%",bossHpMul:0.6,capsMul:1.5},
+{id:"feast",name:"🍖 大食いの日",desc:"料理の効果2倍／敵HP+30%",foodMul:2,enemyHpMul:1.3}
+];
+function todayKey(){var d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
+function dailyRuleFor(dateKey){
+var h=0;for(var i=0;i<dateKey.length;i++)h=(h*31+dateKey.charCodeAt(i))>>>0;
+var r=DAILY_RULES[h%DAILY_RULES.length];
+var out={date:dateKey};for(var k in r)out[k]=r[k];return out;
+}
+
+/* ================= camp NPC dialogue ================= */
+var NPCS=[
+{name:"武器屋のガンスミス",icon:"🔫",lines:[
+{min:0,text:"「銃は嘘をつかねえ。腕前と弾薬、どっちが足りねえかは自分で考えな」"},
+{min:10,text:"「レイダーの連中、あんたの名前を覚え始めたぜ。いい銃を持って行け」"},
+{min:30,text:"「改造ってのはな、銃との結婚みてえなもんだ。属性弾、試してみな」"},
+{min:60,text:"「タイラントの砦まで、あと少しだ。弾は十分か？ 心配すんな、売ってやる」"},
+{min:90,text:"「最終決戦が近いな。……生きて帰ったら、一杯奢らせてくれ」"}]},
+{name:"防具屋のババア",icon:"🛡️",lines:[
+{min:0,text:"「あんたみたいな流れ者はね、だいたい革ジャンで死ぬの。いいの買いな」"},
+{min:20,text:"「傷が増えたねえ。でも目が死んでない。あんたは長生きするよ」"},
+{min:50,text:"「パワーアーマーの外殻、重いけど命はもっと重いよ」"},
+{min:85,text:"「イージスを着て帰ってきな。あたしの自慢の品だよ」"}]},
+{name:"トレーナーの元兵士",icon:"💪",lines:[
+{min:0,text:"「攻撃・連射・防御・脚・体力。全部お金で鍛えられる。荒野は正直だ」"},
+{min:25,text:"「銃器スキルを上げると速射になる。弾幕は最大の防御だ」"},
+{min:55,text:"「動き回って撃つ。それができてる奴は死なない」"},
+{min:80,text:"「もう教えることはない。あとはあんたの意地だ」"}]},
+{name:"闇の技師",icon:"⚡",lines:[
+{min:0,text:"「グレネードにドローン、バリアに吸血……闇の品は闇の値段でどうだい」"},
+{min:35,text:"「クリティカルスコープは当たれば儲けもの。確率を味方につけな」"},
+{min:70,text:"「オーバークロック基板、無茶な品だがあんたなら使いこなす」"}]},
+{name:"食堂のおかみ",icon:"🍖",lines:[
+{min:0,text:"「食べてから行きな。料理は3品まで重ねられるよ、効果も全部重なる」"},
+{min:15,text:"「黄金スープはお金稼ぎに効く。激辛カレーは防御にね」"},
+{min:45,text:"「王者のフルコース、スコア狙いならこれ一択さ」"},
+{min:75,text:"「帰ってきたら特盛弁当、作って待ってるよ」"}]},
+{name:"宿のローザ",icon:"💋",lines:[
+{min:0,text:"「あんた、生きて帰ってきたのね。今夜はゆっくりしていきな」"},
+{min:20,text:"「荒野の話、聞かせて。……朝まで付き合うわ」"},
+{min:50,text:"「ふふ、強い男は嫌いじゃないわよ。でも無理はしないで」"},
+{min:90,text:"「タイラントを倒したら、真っ先にあたしのとこへ来て。約束よ」"}]},
+{name:"キャンプの老人",icon:"👴",lines:[
+{min:0,text:"「泉は実在する。タイラントが水を堰き止め、渇きで人を支配しておる」"},
+{min:30,text:"「支配は恐怖よりも渇きでできている。覚えておきな」"},
+{min:60,text:"「砂嵐の向こうの巨大な影……あれがタイラントの前衛じゃ」"},
+{min:100,text:"「堰が崩れた。水が戻った。あんたは伝説じゃよ」"}]}
+];
+function npcLineFor(npc,stage){
+var best=npc.lines[0];
+for(var i=0;i<npc.lines.length;i++)if(stage>=npc.lines[i].min)best=npc.lines[i];
+return best.text;
+}
+
+/* ================= achievements & titles ================= */
+var ACH_KEY="wasteland-looter-ach-v1";
+function loadAch(){try{var a=JSON.parse(store.get(ACH_KEY)||"{}");if(!a.flags)a.flags={};if(!a.unlocked)a.unlocked={};if(!a.totals)a.totals={};return a}catch(e){return{flags:{},unlocked:{},totals:{}}}}
+function saveAch(a){try{store.set(ACH_KEY,JSON.stringify(a))}catch(e){}}
+function achStats(){
+var runs=loadRuns(),st={maxStage:0,totalKills:0,totalWomen:0,maxScore:0};
+runs.forEach(function(r){st.maxStage=Math.max(st.maxStage,r.stage||0);st.totalKills+=r.kills||0;st.totalWomen+=r.women||0;st.maxScore=Math.max(st.maxScore,r.score||0)});
+if(G){st.maxStage=Math.max(st.maxStage,G.stage);st.totalKills+=G.kills;st.totalWomen+=G.women;st.maxScore=Math.max(st.maxScore,G.score)}
+var a=loadAch();st.flags=a.flags;st.totalElites=a.totals.elites||0;
+return st;
+}
+var ACHIEVEMENTS=[
+{id:"firstkill",icon:"🔫",name:"初撃破",desc:"敵を初めて倒す",test:function(s){return s.totalKills>=1}},
+{id:"kills100",icon:"💀",name:"荒野の狩人",desc:"累計100体撃破",test:function(s){return s.totalKills>=100}},
+{id:"kills1000",icon:"☠️",name:"千人斬り",desc:"累計1000体撃破",test:function(s){return s.totalKills>=1000}},
+{id:"kills5000",icon:"👹",name:"荒野の災厄",desc:"累計5000体撃破",test:function(s){return s.totalKills>=5000}},
+{id:"stage10",icon:"🌵",name:"荒野の入口",desc:"STAGE 10到達",test:function(s){return s.maxStage>=10}},
+{id:"stage30",icon:"🏜️",name:"砂漠の渡り鳥",desc:"STAGE 30到達",test:function(s){return s.maxStage>=30}},
+{id:"stage50",icon:"🏭",name:"折り返し地点",desc:"STAGE 50到達",test:function(s){return s.maxStage>=50}},
+{id:"stage100",icon:"👑",name:"タイラント討伐",desc:"STAGE 100クリア",test:function(s){return !!s.flags.clear100}},
+{id:"hardclear",icon:"🔥",name:"HARD制覇",desc:"HARDでSTAGE 100クリア",test:function(s){return !!s.flags.hardClear}},
+{id:"nightclear",icon:"🌙",name:"悪夢を越えた者",desc:"NIGHTMAREでSTAGE 100クリア",test:function(s){return !!s.flags.nightmareClear}},
+{id:"women10",icon:"💋",name:"夜の常連",desc:"累計10人抱く",test:function(s){return s.totalWomen>=10}},
+{id:"women50",icon:"💄",name:"荒野の色男",desc:"累計50人抱く",test:function(s){return s.totalWomen>=50}},
+{id:"women100",icon:"🌹",name:"百人の恋人",desc:"累計100人抱く",test:function(s){return s.totalWomen>=100}},
+{id:"nodamage",icon:"✨",name:"無傷の制圧",desc:"ノーダメージでステージを制圧する",test:function(s){return !!s.flags.nodamage}},
+{id:"elite10",icon:"⭐",name:"エリートハンター",desc:"名前付きエリートを累計10体倒す",test:function(s){return s.totalElites>=10}},
+{id:"finalweapon",icon:"⚡",name:"最終兵器",desc:"第8段階の武器を装備する",test:function(s){return !!s.flags.finalWeapon}},
+{id:"food3",icon:"🍱",name:"大食漢",desc:"料理を3品重ねて食べる",test:function(s){return !!s.flags.food3}},
+{id:"gamblebig",icon:"🎰",name:"賭博王",desc:"賭博で大当たりを引く（スロット3つ揃い等）",test:function(s){return !!s.flags.gambleBig}},
+{id:"daily10",icon:"📅",name:"日替わりの挑戦者",desc:"日替わりチャレンジでSTAGE 10到達",test:function(s){return !!s.flags.daily10}},
+{id:"score100k",icon:"🏆",name:"スコアハンター",desc:"スコア100,000到達",test:function(s){return s.maxScore>=100000}}
+];
+function setAchFlag(flag){var a=loadAch();if(!a.flags[flag]){a.flags[flag]=true;saveAch(a)}checkAchievements()}
+function checkAchievements(silent){
+var a=loadAch(),st=achStats(),newOnes=[];
+ACHIEVEMENTS.forEach(function(ac){
+if(!a.unlocked[ac.id]&&ac.test(st)){a.unlocked[ac.id]=new Date().toISOString().slice(0,10);newOnes.push(ac)}
+});
+if(newOnes.length){saveAch(a);if(!silent)toast("🏅 実績解除「"+newOnes[0].name+"」"+(newOnes.length>1?" 他"+(newOnes.length-1)+"件":""))}
+return newOnes;
+}
+function currentTitle(){
+var a=loadAch(),n=Object.keys(a.unlocked).length;
+if(a.unlocked.nightclear)return"ウェイストランドの王";
+if(n>=16)return"荒野の伝説";
+if(n>=11)return"凄腕ハンター";
+if(n>=6)return"荒野の流れ者";
+if(n>=2)return"駆け出しルーター";
+return"名もなき流れ者";
+}
+
 /* ================= state ================= */
 var WORLD={w:1700,h:1250};
 var canvas=$("game"),ctx=canvas.getContext("2d");
@@ -625,11 +827,12 @@ function resize(){DPR=Math.min(2,window.devicePixelRatio||1);VW=window.innerWidt
 window.addEventListener("resize",resize);resize();
 
 var G=null;
-function newRun(){
-G={mode:"battle",stage:1,score:0,kills:0,caps:120,women:0,time:0,recorded:false,clearedGame:false,
+function diffDef(){return DIFFS[G&&G.diff]||DIFFS.normal}
+function newRun(diff,daily){
+G={mode:"battle",stage:1,score:0,kills:0,caps:120,women:0,time:0,recorded:false,clearedGame:false,diff:diff&&DIFFS[diff]?diff:"normal",daily:daily||null,elitesKilled:0,stageDamageTaken:false,
 player:{x:WORLD.w/2,y:WORLD.h/2,r:17,hp:120,maxHp:120,baseMaxHp:120,speed:268,face:0,atkCd:0,hurtT:0,invulnT:0,dead:false,
 weapon:{name:"10mmピストル",icon:"🔫",dmg:11,rate:3.4,range:240,spd:660,pellets:1,snd:"pistol"},
-armor:{name:"布の服",icon:"🧥",def:2},atkMul:1,fireMul:1,defBonus:0,spdMul:1,specials:{},shield:0,grenadeT:3,droneA:0},
+armor:{name:"布の服",icon:"🧥",def:2},atkMul:1,fireMul:1,defBonus:0,spdMul:1,specials:{},mods:{},shield:0,grenadeT:3,droneA:0},
 buffs:[],power:{pierce:0,spread:0,rapid:0,invuln:0},enemies:[],queue:0,bullets:[],ebullets:[],shells:[],parts:[],texts:[],rings:[],pickups:[],obstacles:[],debris:[],stains:[],boss:null,bossPending:false,bossDef:null,bossAlertT:0,bossRequired:false,bossDefeated:false,clearT:0,pendingEnd:false,modeBeforePause:"battle",event:null,stageHint:"",shake:0,cam:{x:0,y:0},spawnT:0,combo:0,comboT:0};
 eatenFoods=[];paused=false;
 $("bossAlert").classList.remove("on");$("bossBar").classList.remove("on");
@@ -639,16 +842,18 @@ showScreen(null);
 $("combo").classList.remove("on");
 $("hud").classList.add("on");$("controls").classList.add("on");
 if(bgm.on)startBGM();
-setHint("画面を触って指をずらすと移動！ 敵が近づけば自動で撃つ",true);
+setHint((G.daily?G.daily.name+"："+G.daily.desc+"／":"")+"画面を触って指をずらすと移動！ 敵が近づけば自動で撃つ",true);
 updateHUD();
 }
-function buffMul(key){var m=1;for(var i=0;i<G.buffs.length;i++)if(G.buffs[i][key])m*=G.buffs[i][key];return m}
-function buffSum(key){var s=0;for(var i=0;i<G.buffs.length;i++)if(G.buffs[i][key])s+=G.buffs[i][key];return s}
+function buffMul(key){var m=1;for(var i=0;i<G.buffs.length;i++)if(G.buffs[i][key])m*=G.buffs[i][key];if(G.daily&&G.daily.foodMul)m=1+(m-1)*G.daily.foodMul;return m}
+function buffSum(key){var s=0;for(var i=0;i<G.buffs.length;i++)if(G.buffs[i][key])s+=G.buffs[i][key];if(G.daily&&G.daily.foodMul)s*=G.daily.foodMul;return s}
 function effMaxHp(){return Math.round(G.player.baseMaxHp*buffMul("hp"))}
 function effSpeed(){return G.player.speed*G.player.spdMul*buffMul("spd")}
 function effAtkMul(){return G.player.atkMul*buffMul("atk")}
 function effDef(){return G.player.armor.def+G.player.defBonus+buffSum("def")}
-function effRateMul(){var m=G.player.fireMul*buffMul("rate");if(G.player.specials.overclock)m*=1.15;if(G.power&&G.power.rapid>0)m*=1.55;return m}
+function effRateMul(){var m=G.player.fireMul*buffMul("rate");if(G.player.specials.overclock)m*=1.15;if(G.player.mods&&G.player.mods.motor)m*=1.12;if(G.power&&G.power.rapid>0)m*=1.55;return m}
+function effWeaponRange(){return G.player.weapon.range*((G.player.mods&&G.player.mods.barrel)?1.25:1)}
+function effWeaponDmgMul(){var m=effAtkMul();if(G.player.mods&&G.player.mods.bigbore)m*=1.2;if(G.daily&&G.daily.atkMul)m*=G.daily.atkMul;return m}
 function effScoreMul(){return buffMul("score")}
 function effCapsMul(){return buffMul("caps")}
 function anyHeal2(){for(var i=0;i<G.buffs.length;i++)if(G.buffs[i].heal2)return true;return false}
@@ -658,11 +863,13 @@ function genStage(s){
 var p=G.player;
 G.enemies=[];G.bullets=[];G.ebullets=[];G.shells=[];G.pickups=[];G.texts=[];G.parts=[];G.rings=[];G.stains=[];G.boss=null;G.bossPending=false;G.bossDef=null;G.bossAlertT=0;G.bossRequired=false;G.bossDefeated=false;G.clearT=0;G.pendingEnd=false;G.combo=0;G.comboT=0;G.spawnT=0;$("bossAlert").classList.remove("on");$("bossBar").classList.remove("on");$("combo").classList.remove("on");
 G.power={pierce:0,spread:0,rapid:0,invuln:0};
+G.stageDamageTaken=false;
+G.biome=biomeFor(s);
 p.x=WORLD.w/2;p.y=WORLD.h/2;p.hp=effMaxHp();p.dead=false;p.hurtT=0;p.invulnT=0;p.atkCd=0;p.shield=p.specials.shield?40:0;
 G.obstacles=[];G.debris=[];
 var i;
 for(i=0;i<90;i++)G.debris.push({x:rand(30,WORLD.w-30),y:rand(30,WORLD.h-30),r:rand(3,15),rot:rand(0,TAU),k:irand(0,4)});
-var kinds=["crate","barrel","car","rock"];
+var kinds=G.biome.kinds;
 for(i=0;i<11;i++){
 var ox=rand(90,WORLD.w-90),oy=rand(90,WORLD.h-90);
 if(Math.hypot(ox-p.x,oy-p.y)<190)continue;
@@ -672,11 +879,12 @@ G.obstacles.push({x:ox,y:oy,kind:k,r:k==="car"?46:(k==="rock"?30:24),hp:k==="bar
 var isBoss=(s%5===0);
 /* enemy count roughly doubles into the late game, stepping up every 10 stages */
 var total=isBoss?Math.min(72,14+Math.round(s*0.58)):Math.min(145,12+Math.round(s*1.05)+Math.floor(s/10)*6);
+total=Math.round(total*diffDef().count*((G.daily&&G.daily.countMul)||1));
 G.queue=total;
 /* hardness steps up every 5 stages: gentle early, steep late */
 var step=Math.floor((s-1)/5),within=(s-1)%5;
-var hpMul=Math.pow(1.20,step)*(1+0.03*within);
-var dmgMul=Math.pow(1.14,step)*(1+0.02*within);
+var hpMul=Math.pow(1.20,step)*(1+0.03*within)*diffDef().hp*((G.daily&&G.daily.enemyHpMul)||1);
+var dmgMul=Math.pow(1.14,step)*(1+0.02*within)*diffDef().dmg*((G.daily&&G.daily.enemyDmgMul)||1);
 G.stageHpMul=hpMul;G.stageDmgMul=dmgMul;
 G.pool=[];
 ENEMY_TYPES.forEach(function(t){
@@ -708,7 +916,7 @@ var bt;
 /* boss strength ramps with stage: the first bosses are a warm-up
    (STAGE 5 was a wall), full brutality only from STAGE 50 on */
 var bossRamp=Math.min(1,s/50);
-var bossHp=Math.round(1500*hpMul*(1+s/32)*(0.35+0.65*bossRamp));
+var bossHp=Math.round(1500*hpMul*(1+s/32)*(0.35+0.65*bossRamp)*((G.daily&&G.daily.bossHpMul)||1));
 var bossDmgMul=0.55+0.45*bossRamp;
 var bossSpd=Math.round(92+20*bossRamp);
 if(s===100)bt={id:"tyrant",name:"ウェイストランド・タイラント",hp:bossHp,dmg:Math.round(38*dmgMul*bossDmgMul),spd:112,r:58,caps:5000,score:50000,color:"#5e2430"};
@@ -718,8 +926,9 @@ else bt={id:"boss",name:"荒野の王 デスクロー",hp:bossHp,dmg:Math.round(
 G.bossPending=true;G.bossDef=bt;G.bossRequired=true;G.bossDefeated=false;
 G.stageHint=s===100?"⚠ 最終決戦 STAGE 100 ― まずザコを全滅させろ。タイラントはその後に来る":"⚠ STAGE "+s+" ボス戦 ― ザコを全滅させるとボスが現れる";
 }else{
-G.stageHint="STAGE "+s+" ― 敵を全滅させろ";
+G.stageHint="STAGE "+s+"（"+G.biome.name+"）― 敵を全滅させろ";
 }
+if(G.diff!=="normal")G.stageHint="【"+diffDef().name+"】"+G.stageHint;
 if(G.event)G.stageHint=G.event.name+" "+G.event.desc;
 updateHUD();
 }
@@ -748,6 +957,7 @@ var e={x:x,y:y,r:t.r,hp:Math.round(t.hp*hpMul),maxHp:Math.round(t.hp*hpMul),dmg:
 e.behavior=isBoss?"boss":(t.id==="sniper"?"sniper":(t.id==="mortar"?"mortar":(t.id==="brute"?"heavy":(t.ranged?"shooter":(t.id==="roach"?"charger":(t.id==="scorp"?"flanker":(Math.random()<0.5?"charger":"flanker")))))));
 e.anchorX=x;e.anchorY=y;e.patrolA=rand(0,TAU);e.burst=0;e.shellCd=rand(2,3.5);e.walk=rand(0,TAU);
 if(G.event&&G.event.enemySpdMul&&!isBoss)e.spd*=G.event.enemySpdMul;
+if(G.daily&&G.daily.enemySpdMul&&!isBoss)e.spd*=G.daily.enemySpdMul;
 e.t1=rand(0.4,2);e.t2=rand(0.8,2.4);e.state="";e.stateT=0;e.dashA=0;
 e.orbit=Math.random()<0.5?-1:1;e.strafe=Math.random()<0.5?-1:1;
 G.enemies.push(e);
@@ -760,7 +970,7 @@ var x=clamp(p.x+Math.cos(a)*d,36,WORLD.w-36),y=clamp(p.y+Math.sin(a)*d,36,WORLD.
 if(Math.hypot(x-p.x,y-p.y)<330){x=clamp(WORLD.w-x,36,WORLD.w-36);y=clamp(WORLD.h-y,36,WORLD.h-36)}
 var t=G.pool[irand(0,G.pool.length-1)];
 var e=spawnEnemy(t,G.stageHpMul,G.stageDmgMul,false,x,y);
-if(G.stage>=6&&Math.random()<0.12){e.elite=true;e.hp=Math.round(e.hp*2.3);e.maxHp=e.hp;e.dmg=Math.round(e.dmg*1.3);e.r=Math.round(e.r*1.25);e.spd*=0.92}
+if(G.stage>=6&&Math.random()<diffDef().elite){e.elite=true;e.eliteName=ELITE_NAMES[irand(0,ELITE_NAMES.length-1)];e.hp=Math.round(e.hp*3.2);e.maxHp=e.hp;e.dmg=Math.round(e.dmg*1.35);e.r=Math.round(e.r*1.3);e.spd*=0.92;if(!G.lastEliteToastT||G.time-G.lastEliteToastT>7){G.lastEliteToastT=G.time;toast("⭐ 名前付きエリート「"+e.eliteName+"」出現！ 倒せば大金");beep(520,0.18,"sawtooth",0.05,240)}}
 if(G.stage>=40&&Math.random()<0.10&&!e.elite){e.swift=true;e.spd*=1.35}
 G.queue--;
 }
@@ -793,23 +1003,24 @@ function autoAttack(dt){
 var p=G.player;p.atkCd-=dt;
 if(p.atkCd>0)return;
 var w=p.weapon;
-var target=nearestEnemy(w.range);
+var range=effWeaponRange();
+var target=nearestEnemy(range);
 if(!target)return;
 p.face=Math.atan2(target.y-p.y,target.x-p.x);
 p.atkCd=1/(w.rate*effRateMul());
 sfx.shootFor(w);
 var pellets=(w.pellets||1)+(G.power.spread>0?2:0);
-var pierce=G.power.pierce>0;
+var pierce=G.power.pierce>0||!!(p.mods&&p.mods.pierceMod);
 for(var i=0;i<pellets;i++){
 var sp;
 if(G.power.spread>0&&pellets>1)sp=(i-(pellets-1)/2)*0.14+rand(-0.02,0.02);
 else sp=(w.pellets>1)?rand(-0.16,0.16):rand(-0.025,0.025);
 var a=p.face+sp;
-G.bullets.push({x:p.x+Math.cos(p.face)*22,y:p.y+Math.sin(p.face)*22,vx:Math.cos(a)*w.spd,vy:Math.sin(a)*w.spd,dmg:w.dmg*effAtkMul(),life:w.range/w.spd,pierce:pierce,hitList:[]});
+G.bullets.push({x:p.x+Math.cos(p.face)*22,y:p.y+Math.sin(p.face)*22,vx:Math.cos(a)*w.spd,vy:Math.sin(a)*w.spd,dmg:w.dmg*effWeaponDmgMul(),life:range/w.spd,pierce:pierce,hitList:[]});
 }
 spawnParts(p.x+Math.cos(p.face)*26,p.y+Math.sin(p.face)*26,2,"#ffd23c",90,0.12);
 }
-function damageEnemy(e,dmg,fromAng){
+function damageEnemy(e,dmg,fromAng,noChain){
 var crit=Math.random()<(G.player.specials.scope?0.30:0.12);
 if(crit)dmg*=1.8;
 e.hp-=dmg;e.hurtT=0.12;
@@ -821,6 +1032,14 @@ var kb=clamp(dmg*0.22,3,15)*((e.isBoss||e.type.id==="brute")?0.18:1);
 e.x+=Math.cos(fromAng)*kb;e.y+=Math.sin(fromAng)*kb;collideObstacles(e);
 }
 if(G.player.specials.vamp)healPlayer(dmg*0.05,true);
+var element=G.player.mods&&G.player.mods.element;
+if(element==="fire"&&e.hp>0){e.burnT=3;e.burnDps=Math.max(e.burnDps||0,dmg*0.35)}
+else if(element==="ice"&&e.hp>0){e.slowT=2.5}
+else if(element==="volt"&&!noChain){
+var bestV=null,bdV=150*150;
+for(var vi=0;vi<G.enemies.length;vi++){var ve=G.enemies[vi];if(ve===e)continue;var vd=(ve.x-e.x)*(ve.x-e.x)+(ve.y-e.y)*(ve.y-e.y);if(vd<bdV){bdV=vd;bestV=ve}}
+if(bestV){spawnParts(bestV.x,bestV.y,8,"#ffe98a",200,0.25);beep(1400,0.06,"square",0.025,-700);damageEnemy(bestV,dmg*0.4,undefined,true)}
+}
 if(e.hp<=0)killEnemy(e);
 }
 function explode(x,y,radius,dmg){
@@ -851,7 +1070,7 @@ var idx=G.enemies.indexOf(e);if(idx<0)return;
 G.enemies.splice(idx,1);
 G.kills++;
 addStain(e.x,e.y,e.r,bloodKind(e));
-var sc=Math.round(e.type.score*(1+(G.stage-1)*0.1)*(e.elite?2:1)*effScoreMul()*((G.event&&G.event.scoreMul)||1));
+var sc=Math.round(e.type.score*(1+(G.stage-1)*0.1)*(e.elite?3:1)*effScoreMul()*((G.event&&G.event.scoreMul)||1)*diffDef().score*((G.daily&&G.daily.scoreMul)||1));
 G.score+=sc;
 spawnParts(e.x,e.y,e.isBoss?42:18,e.type.color,220,0.45);
 spawnParts(e.x,e.y,16,BLOOD[bloodKind(e)][1],210,0.5);
@@ -861,11 +1080,14 @@ G.combo++;G.comboT=3;
 if(G.combo>=3)showCombo();
 if(G.combo%5===0){var bonus=G.combo*10;G.score+=bonus;addText(G.player.x,G.player.y-50,G.combo+"連続撃破！ +"+bonus,"#ffd23c",19)}
 addText(e.x,e.y-30,"+"+sc,"#e8b921",13);
-var caps=Math.round((e.type.caps+irand(0,4))*2*(1+(G.stage-1)*0.06)*effCapsMul()*((G.event&&G.event.capsMul)||1));if(e.elite)caps*=3;
+var caps=Math.round((e.type.caps+irand(0,4))*2*(1+(G.stage-1)*0.06)*effCapsMul()*((G.event&&G.event.capsMul)||1)*diffDef().caps*((G.daily&&G.daily.capsMul)||1));if(e.elite)caps*=5;
 G.caps+=caps;sfx.coin();
 addText(e.x,e.y-e.r-22,"+"+caps+" お金","#e8b921",15);
-if(Math.random()<(e.isBoss?0.9:0.17))G.pickups.push({x:e.x+rand(-20,20),y:e.y+rand(-20,20),kind:"heal",r:13,bob:rand(0,TAU)});
-if(Math.random()<(e.isBoss?1:0.12)){var pd=POWERUPS[irand(0,POWERUPS.length-1)];G.pickups.push({x:e.x+rand(-26,26),y:e.y+rand(-26,26),kind:"pow_"+pd.id,r:14,bob:rand(0,TAU)})}
+var noHeal=G.daily&&G.daily.noHeal;
+if(!noHeal&&(e.elite||Math.random()<(e.isBoss?0.9:0.17)))G.pickups.push({x:e.x+rand(-20,20),y:e.y+rand(-20,20),kind:"heal",r:13,bob:rand(0,TAU)});
+if(e.elite||Math.random()<(e.isBoss?1:0.12)){var pd=POWERUPS[irand(0,POWERUPS.length-1)];G.pickups.push({x:e.x+rand(-26,26),y:e.y+rand(-26,26),kind:"pow_"+pd.id,r:14,bob:rand(0,TAU)})}
+if(e.elite){G.elitesKilled=(G.elitesKilled||0)+1;var achA=loadAch();achA.totals.elites=(achA.totals.elites||0)+1;saveAch(achA);addText(e.x,e.y-52,"⭐ "+e.eliteName+" 討伐！","#ffd23c",17);checkAchievements()}
+else if(G.kills%25===0)checkAchievements();
 if(e.isBoss){
 G.boss=null;G.bossDefeated=true;$("bossBar").classList.remove("on");
 if(G.stage===100&&!G.clearedGame){G.clearedGame=true;G.pendingEnd=true}
@@ -894,7 +1116,7 @@ if(p.specials.shield&&p.shield>0){
 var absorbed=Math.min(p.shield,real);p.shield-=absorbed;real-=absorbed;
 if(absorbed>0)spawnParts(p.x,p.y,5,"#63b3ed",120,0.25);
 }
-if(real>0){p.hp-=real;p.hurtT=0.25;G.shake=Math.max(G.shake,4);sfx.hurt();spawnParts(p.x,p.y,6,"#ff5a3c",140,0.3)}
+if(real>0){p.hp-=real;p.hurtT=0.25;G.stageDamageTaken=true;G.shake=Math.max(G.shake,4);sfx.hurt();spawnParts(p.x,p.y,6,"#ff5a3c",140,0.3)}
 p.invulnT=0.25;
 if(p.hp<=0){p.hp=0;p.dead=true;gameOver()}
 updateHUD();
@@ -930,7 +1152,7 @@ $("hpText").textContent=Math.ceil(p.hp)+" / "+effMaxHp();
 $("hpFill").style.width=clamp(p.hp/effMaxHp()*100,0,100)+"%";
 $("shieldText").textContent=p.specials.shield?Math.ceil(p.shield)+" / 40":"―";
 $("shieldFill").style.width=(p.specials.shield?clamp(p.shield/40*100,0,100):0)+"%";
-$("stageText").textContent=G.stage;
+$("stageText").textContent=G.stage+(G.diff!=="normal"?" "+diffDef().name:"")+(G.daily?" 📅":"");
 $("scoreText").textContent=G.score.toLocaleString();
 $("killText").textContent=G.kills;
 $("remainText").textContent=G.enemies.length+G.queue+(G.bossPending?1:0);
@@ -1029,6 +1251,8 @@ if(shell.t<=0){G.shells.splice(sh,1);sfx.boom();G.shake=Math.max(G.shake,5);G.ri
 for(var n=G.enemies.length-1;n>=0;n--){
 var en=G.enemies[n];
 en.hurtT=Math.max(0,en.hurtT-dt);en.atkCd-=dt;en.shootCd-=dt;
+if(en.burnT>0){en.burnT-=dt;en.hp-=(en.burnDps||0)*dt;if(Math.random()<dt*8)spawnParts(en.x+rand(-8,8),en.y+rand(-8,8),2,"#ff7a2e",90,0.3);if(en.hp<=0){killEnemy(en);continue}}
+if(en.slowT>0)en.slowT-=dt;
 var dx=p.x-en.x,dy=p.y-en.y,d=Math.hypot(dx,dy)||1;
 en.face=Math.atan2(dy,dx);
 en.t1-=dt;en.t2-=dt;en.stateT-=dt;
@@ -1068,6 +1292,7 @@ var gdx=gx2-en.x,gdy=gy2-en.y,gd=Math.hypot(gdx,gdy)||1;
 mvx=gdx/gd;mvy=gdy/gd;
 }
 }else{mvx=dx/d;mvy=dy/d}
+if(en.slowT>0)msp*=0.55;
 var mvl=Math.hypot(mvx,mvy);
 if(mvl>0.01&&msp>0){en.x+=mvx/mvl*msp*dt;en.y+=mvy/mvl*msp*dt;en.walk+=dt*msp*0.055;collideObstacles(en)}
 if(!en.type.ranged&&d<en.r+p.r+4&&en.atkCd<=0){en.atkCd=en.isBoss?0.7:0.9;hurtPlayer(en.dmg)}
@@ -1130,8 +1355,11 @@ if(G.mode==="clearing"&&!G.player.dead){G.mode="battle";if(G.bossRequired&&!G.bo
 return;
 }
 collectAllCaps();
-G.score+=100+G.stage*50;
-if(G.event&&G.event.bonus){G.caps+=G.event.bonus;toast("👹 大群制圧ボーナス +"+G.event.bonus+" お金！")}
+G.score+=Math.round((100+G.stage*50)*diffDef().score*((G.daily&&G.daily.scoreMul)||1));
+if(!G.stageDamageTaken)setAchFlag("nodamage");
+if(G.daily&&G.stage>=10)setAchFlag("daily10");
+checkAchievements();
+if(G.event&&G.event.bonus){var evBonus=Math.round(G.event.bonus*diffDef().caps);G.caps+=evBonus;toast("👹 大群制圧ボーナス +"+evBonus+" お金！")}
 G.buffs=[];
 if(G.pendingEnd){G.pendingEnd=false;showEnding();return}
 openCamp();
@@ -1315,7 +1543,10 @@ opts.hair=hair;
 if(flash)cloth="#ffffff";
 drawHumanoid(e.x,e.y,e.r,e.face,cloth,skin,opts);
 }
-if(e.elite){ctx.strokeStyle="#ffd23c";ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(e.x,e.y,e.r+5,0,TAU);ctx.stroke()}
+if(e.elite){ctx.strokeStyle="#ffd23c";ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(e.x,e.y,e.r+5,0,TAU);ctx.stroke();
+if(e.eliteName){ctx.font="900 13px 'Noto Sans JP',sans-serif";ctx.textAlign="center";ctx.fillStyle="rgba(0,0,0,.65)";var nw=ctx.measureText("⭐ "+e.eliteName).width+12;ctx.fillRect(e.x-nw/2,e.y-e.r-38,nw,18);ctx.fillStyle="#ffd23c";ctx.fillText("⭐ "+e.eliteName,e.x,e.y-e.r-24)}}
+if(e.burnT>0){ctx.strokeStyle="rgba(255,122,46,.85)";ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(e.x,e.y,e.r+3,0,TAU);ctx.stroke()}
+if(e.slowT>0){ctx.strokeStyle="rgba(140,220,255,.85)";ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(e.x,e.y,e.r+3,0,TAU);ctx.stroke()}
 if(e.isBoss){ctx.strokeStyle="rgba(255,70,50,.75)";ctx.lineWidth=3;ctx.beginPath();ctx.arc(e.x,e.y,e.r+9,0,TAU);ctx.stroke()}
 if(e.state==="tele"){ctx.strokeStyle="rgba(255,70,40,.95)";ctx.lineWidth=3;ctx.beginPath();ctx.arc(e.x,e.y,e.r+11+Math.sin(G.time*30)*2,0,TAU);ctx.stroke()}
 if(e.hp<e.maxHp){var w=e.r*2;ctx.fillStyle="rgba(0,0,0,.65)";ctx.fillRect(e.x-w/2,e.y-e.r-15,w,5);ctx.fillStyle=e.isBoss?"#ff2e63":"#d83a26";ctx.fillRect(e.x-w/2,e.y-e.r-15,w*clamp(e.hp/e.maxHp,0,1),5)}
@@ -1326,8 +1557,9 @@ if(!G)return;
 var cam=G.cam,shx=G.shake?rand(-G.shake,G.shake):0,shy=G.shake?rand(-G.shake,G.shake):0;
 ctx.save();ctx.translate(-cam.x+shx,-cam.y+shy);
 // arena ground: open plaza with painted rings & worn patches
-ctx.fillStyle="#2e2a20";ctx.fillRect(0,0,WORLD.w,WORLD.h);
-ctx.fillStyle="#332e23";
+var biome=G.biome||BIOMES[0];
+ctx.fillStyle=biome.ground;ctx.fillRect(0,0,WORLD.w,WORLD.h);
+ctx.fillStyle=biome.tile;
 var gx,gy;
 for(gx=0;gx<WORLD.w;gx+=170)for(gy=((gx/170)%2)*85;gy<WORLD.h;gy+=170)ctx.fillRect(gx+4,gy+4,162,162);
 ctx.strokeStyle="rgba(201,162,39,.13)";ctx.lineWidth=5;
@@ -1362,7 +1594,7 @@ ctx.restore();
 }
 // weapon range ring (faint)
 var p=G.player;
-ctx.strokeStyle="rgba(242,232,201,.10)";ctx.lineWidth=2;ctx.beginPath();ctx.arc(p.x,p.y,p.weapon.range,0,TAU);ctx.stroke();
+ctx.strokeStyle="rgba(242,232,201,.10)";ctx.lineWidth=2;ctx.beginPath();ctx.arc(p.x,p.y,effWeaponRange(),0,TAU);ctx.stroke();
 // enemies & player
 for(var n=0;n<G.enemies.length;n++)drawEnemy(G.enemies[n]);
 if(p.specials.drone){var dx3=p.x+Math.cos(p.droneA)*56,dy3=p.y+Math.sin(p.droneA)*56;ctx.fillStyle="#9aa3ad";ctx.beginPath();ctx.arc(dx3,dy3,9,0,TAU);ctx.fill();ctx.fillStyle="#39c2ff";ctx.beginPath();ctx.arc(dx3,dy3,4,0,TAU);ctx.fill()}
@@ -1403,23 +1635,44 @@ function campMsg(msg){$("campMsg").innerHTML=msg}
 function itemRow(ic,name,small,btnText,disabled,ownedCls){
 return '<div class="item"><span class="ic">'+ic+'</span><span class="tx"><b>'+name+'</b><small>'+small+'</small></span><button type="button" class="buy '+(ownedCls||"")+'" '+(disabled?"disabled":"")+'>'+btnText+'</button></div>';
 }
-var campTab="weapon";
-function setCampTab(tab){
+var campTab="weapon",campVisited={},npcIdx=0;
+function renderCampNPC(){
+if(!G)return;
+var npc=NPCS[npcIdx%NPCS.length];
+$("npcName").textContent=npc.icon+" "+npc.name;
+var line=npcLineFor(npc,G.stage);
+if(G.diff==="nightmare")line+=" （……NIGHTMAREの荒野は、空気まで重い）";
+else if(G.diff==="hard")line+=" （HARDの荒野は手強い。気をつけて）";
+$("npcLine").textContent=line;
+}
+function setCampTab(tab,byUser){
 campTab=tab;
+if(byUser){campVisited[tab]=true;updateCampBadges()}
 document.querySelectorAll("#campTabs button").forEach(function(b){b.classList.toggle("sel",b.getAttribute("data-tab")===tab)});
 document.querySelectorAll(".camp-pane").forEach(function(pn){pn.classList.toggle("on",pn.getAttribute("data-pane")===tab)});
 }
-function updateCampBadges(){
-if(!G)return;var p=G.player,next=G.stage+1;
-var has={
-weapon:WEAPON_CATALOG.some(function(w){return next>=(w.unlock||1)&&w.price>0&&G.caps>=w.price&&weaponDPS(w)>weaponDPS(p.weapon)}),
-armor:ARMOR_CATALOG.some(function(a){return next>=(a.unlock||1)&&a.price>0&&G.caps>=a.price&&a.def>p.armor.def}),
+function catalogTier(catalog,name){for(var i=0;i<catalog.length;i++)if(catalog[i].name===name)return catalog[i].tier;return 1}
+/* NEW! means "something genuinely better/new is buyable right now":
+   weapons/armor only count tiers ABOVE the equipped tier (a lower tier
+   with higher DPS, e.g. laser rifle 138 vs heavy SMG 133, is not new).
+   Once the player opens a tab in this camp, its badge clears. */
+function campBadgeState(){
+var p=G.player,next=G.stage+1;
+var wTier=catalogTier(WEAPON_CATALOG,p.weapon.name),aTier=catalogTier(ARMOR_CATALOG,p.armor.name);
+return {
+weapon:WEAPON_CATALOG.some(function(w){return w.tier>wTier&&next>=(w.unlock||1)&&G.caps>=w.price})||
+MODS.some(function(m){return !(p.mods&&(m.element?!!p.mods.element:p.mods[m.id]))&&next>=(m.unlock||1)&&G.caps>=m.price}),
+armor:ARMOR_CATALOG.some(function(a){return a.tier>aTier&&next>=(a.unlock||1)&&G.caps>=a.price}),
 ability:ABILITIES.some(function(a){return G.caps>=Math.round(a.base*Math.pow(a.grow,abilityLv[a.id]))}),
 special:SPECIALS.some(function(sp){return !p.specials[sp.id]&&next>=(sp.unlock||1)&&G.caps>=sp.price}),
 food:eatenFoods.length<3&&FOODS.some(function(f){return G.caps>=f.price}),
 gamble:false,women:false
 };
-document.querySelectorAll("#campTabs button").forEach(function(b){b.classList.toggle("has-new",!!has[b.getAttribute("data-tab")])});
+}
+function updateCampBadges(){
+if(!G)return;
+var has=campBadgeState();
+document.querySelectorAll("#campTabs button").forEach(function(b){var t=b.getAttribute("data-tab");b.classList.toggle("has-new",!!has[t]&&!campVisited[t])});
 }
 /* ---- autosave: checkpoint is always the latest camp ---- */
 var SAVE_KEY="wasteland-looter-save-v1";
@@ -1429,8 +1682,9 @@ if(G.mode!=="camp"&&G.stage>1&&G.mode!=="battle"&&G.mode!=="clearing")return;
 /* mid-battle saves keep the camp checkpoint (stage already cleared) */
 var p=G.player;
 var data={v:1,stage:G.mode==="camp"?G.stage:Math.max(0,G.stage-1),bossDefeated:G.mode==="camp"?!!G.bossDefeated:false,score:G.score,kills:G.kills,caps:G.caps,women:G.women,clearedGame:!!G.clearedGame,
+diff:G.diff||"normal",daily:G.daily||null,elitesKilled:G.elitesKilled||0,
 abilityLv:abilityLv,eaten:eatenFoods.map(function(f){return f.id}),
-weapon:p.weapon,armor:p.armor,atkMul:p.atkMul,fireMul:p.fireMul,defBonus:p.defBonus,spdMul:p.spdMul,baseMaxHp:p.baseMaxHp,specials:p.specials};
+weapon:p.weapon,armor:p.armor,atkMul:p.atkMul,fireMul:p.fireMul,defBonus:p.defBonus,spdMul:p.spdMul,baseMaxHp:p.baseMaxHp,specials:p.specials,mods:p.mods||{}};
 try{store.set(SAVE_KEY,JSON.stringify(data))}catch(e){}
 refreshContinueBtn();
 }
@@ -1439,7 +1693,7 @@ function clearSave(){try{localStorage.removeItem(SAVE_KEY)}catch(e){}try{store.s
 function refreshContinueBtn(){
 var btn=$("continueBtn");if(!btn)return;
 var d=loadSave();
-if(d){var cst=checkpointStageOf(d);btn.style.display="block";btn.textContent="▶ つづきから（STAGE "+(cst+1)+" 挑戦前のキャンプ／お金 "+Number(d.caps||0).toLocaleString()+"）";$("startBtn").className="ghost-btn"}
+if(d){var cst=checkpointStageOf(d);btn.style.display="block";btn.textContent="▶ つづきから（"+(d.diff&&d.diff!=="normal"?DIFFS[d.diff].name+"／":"")+(d.daily?"📅日替わり／":"")+"STAGE "+(cst+1)+" 挑戦前のキャンプ／お金 "+Number(d.caps||0).toLocaleString()+"）";$("startBtn").className="ghost-btn"}
 else{btn.style.display="none";$("startBtn").className="big-btn"}
 }
 /* A camp checkpoint on a boss stage is only valid with proof the boss died.
@@ -1456,9 +1710,9 @@ newRunFromSave(d);
 }
 function newRunFromSave(d){
 var cst=checkpointStageOf(d);
-G={mode:"camp",stage:cst,score:d.score||0,kills:d.kills||0,caps:d.caps||0,women:d.women||0,time:0,recorded:false,clearedGame:!!d.clearedGame,
+G={mode:"camp",stage:cst,score:d.score||0,kills:d.kills||0,caps:d.caps||0,women:d.women||0,time:0,recorded:false,clearedGame:!!d.clearedGame,diff:d.diff&&DIFFS[d.diff]?d.diff:"normal",daily:d.daily||null,elitesKilled:d.elitesKilled||0,stageDamageTaken:false,biome:biomeFor(Math.max(1,cst)),
 player:{x:WORLD.w/2,y:WORLD.h/2,r:17,hp:120,maxHp:120,baseMaxHp:d.baseMaxHp||120,speed:268,face:0,atkCd:0,hurtT:0,invulnT:0,dead:false,walk:0,
-weapon:d.weapon,armor:d.armor,atkMul:d.atkMul||1,fireMul:d.fireMul||1,defBonus:d.defBonus||0,spdMul:d.spdMul||1,specials:d.specials||{},shield:0,grenadeT:3,droneA:0},
+weapon:d.weapon,armor:d.armor,atkMul:d.atkMul||1,fireMul:d.fireMul||1,defBonus:d.defBonus||0,spdMul:d.spdMul||1,specials:d.specials||{},mods:d.mods||{},shield:0,grenadeT:3,droneA:0},
 buffs:[],power:{pierce:0,spread:0,rapid:0,invuln:0},enemies:[],queue:0,bullets:[],ebullets:[],shells:[],parts:[],texts:[],rings:[],pickups:[],obstacles:[],debris:[],stains:[],boss:null,bossPending:false,bossDef:null,bossAlertT:0,bossRequired:false,bossDefeated:(cst>0&&cst%5===0),clearT:0,pendingEnd:false,modeBeforePause:"battle",event:null,stageHint:"",shake:0,cam:{x:0,y:0},spawnT:0,combo:0,comboT:0};
 paused=false;$("bossAlert").classList.remove("on");$("bossBar").classList.remove("on");
 eatenFoods=(d.eaten||[]).map(function(id){for(var i=0;i<FOODS.length;i++)if(FOODS[i].id===id)return FOODS[i];return null}).filter(Boolean);
@@ -1475,9 +1729,11 @@ stopBGM();if(bgm.on)startCampBGM();
 if(!fromSave)eatenFoods=[];
 $("campQuitBtn").textContent="リタイアしてタイトルへ（記録は残る）";
 var nextSt=G.stage+1;
-$("campSub").textContent=(G.stage===0?"荒野の入口のキャンプ。買い物を済ませたら STAGE 1 へ。ラスボスは STAGE 100。":("STAGE "+G.stage+" 制圧済み！ 体力は全快した。買い物を済ませたら STAGE "+nextSt+" へ。"))+(nextSt%5===0?" ⚠ 次はボス戦 ― ボスを倒すまでクリアにならない（まだ倒していない）。":(G.stage>0&&G.stage<100?"（ラスボスは STAGE 100）":""));
+$("campSub").textContent=(G.diff!=="normal"?"【"+diffDef().name+"】":"")+(G.daily?"📅 "+G.daily.name+"（"+G.daily.desc+"）／":"")+(G.stage===0?"荒野の入口のキャンプ。買い物を済ませたら STAGE 1 へ。ラスボスは STAGE 100。":("STAGE "+G.stage+" 制圧済み！ 体力は全快した。買い物を済ませたら STAGE "+nextSt+" へ。"))+(nextSt%5===0?" ⚠ 次はボス戦 ― ボスを倒すまでクリアにならない（まだ倒していない）。":(G.stage>0&&G.stage<100?"（ラスボスは STAGE 100）":""));
 var story=storyFor(G.stage),cs2=$("campStory");
 if(story){cs2.innerHTML="<b>― 物語 ―</b><br>"+story;cs2.classList.add("on")}else cs2.classList.remove("on");
+campVisited={};
+npcIdx=irand(0,NPCS.length-1);
 setCampTab("weapon");
 $("slotMsg").textContent="";
 campMsg("");
@@ -1500,12 +1756,25 @@ var wh=$("weaponShop");wh.innerHTML="";
 WEAPON_CATALOG.forEach(function(w){
 var equipped=p.weapon.name===w.name;
 var locked=(G.stage+1)<(w.unlock||1);
-var better=weaponDPS(w)>weaponDPS(p.weapon);
+var better=w.tier>catalogTier(WEAPON_CATALOG,p.weapon.name);
 var label=equipped?"装備中":(locked?"🔒 STAGE "+w.unlock+"で解禁":(w.price===0?"無料":w.price+" お金"));
 var row=document.createElement("div");row.innerHTML=itemRow(locked?"🔒":w.icon,"第"+w.tier+"段階 "+w.name,"1秒ダメ "+weaponDPS(w)+"／射程 "+w.range+"（今："+weaponDPS(p.weapon)+"／"+p.weapon.range+(better?"）✨ 強い":"）")+" ― "+w.desc+(locked?"（STAGE "+w.unlock+" 到達で解禁）":""),label,equipped||locked||G.caps<w.price,equipped?"owned":"");
 if(!equipped&&!locked)row.querySelector("button").addEventListener("click",function(){
-if(G.caps<w.price)return;G.caps-=w.price;p.weapon={name:w.name,icon:w.icon,dmg:w.dmg,rate:w.rate,range:w.range,spd:w.spd,pellets:w.pellets,snd:w.snd};sfx.coin();campMsg("🔫 「"+w.name+"」を買った！ 1秒ダメ "+weaponDPS(w));renderCamp();});
+if(G.caps<w.price)return;G.caps-=w.price;p.weapon={name:w.name,icon:w.icon,dmg:w.dmg,rate:w.rate,range:w.range,spd:w.spd,pellets:w.pellets,snd:w.snd};sfx.coin();campMsg("🔫 「"+w.name+"」を買った！ 1秒ダメ "+weaponDPS(w));if(w.tier>=8)setAchFlag("finalWeapon");renderCamp();});
 wh.appendChild(row);
+});
+// weapon mods
+var mh=$("modShop");mh.innerHTML="";
+if(!p.mods)p.mods={};
+MODS.forEach(function(m){
+var owned=m.element?(p.mods.element===m.id):!!p.mods[m.id];
+var lockedM=!owned&&(G.stage+1)<(m.unlock||1);
+var row=document.createElement("div");row.innerHTML=itemRow(lockedM?"🔒":m.icon,m.name,m.desc+(m.element?"（属性は1つだけ装着）":"")+(lockedM?"（STAGE "+m.unlock+" 到達で解禁）":""),owned?"装着中":(lockedM?"🔒 STAGE "+m.unlock+"で解禁":m.price+" お金"),owned||lockedM||G.caps<m.price,owned?"owned":"");
+if(!owned&&!lockedM)row.querySelector("button").addEventListener("click",function(){
+if(G.caps<m.price)return;G.caps-=m.price;
+if(m.element)p.mods.element=m.id;else p.mods[m.id]=true;
+sfx.coin();campMsg("🔧 武器改造「"+m.name+"」を装着した！ "+m.desc);renderCamp();});
+mh.appendChild(row);
 });
 // armors — fixed 5 tiers, always listed
 var ah=$("armorShop");ah.innerHTML="";
@@ -1550,7 +1819,7 @@ FOODS.forEach(function(f){
 var full=eatenFoods.length>=3;
 var row=document.createElement("div");row.innerHTML=itemRow(f.icon,f.name,f.desc,full?"もう満腹":f.price+" お金",G.caps<f.price||full);
 row.querySelector("button").addEventListener("click",function(){
-if(G.caps<f.price||eatenFoods.length>=3)return;G.caps-=f.price;eatenFoods.push(f);sfx.heal();campMsg("🍖 「"+f.name+"」を作って食べた！（"+eatenFoods.length+"/3品）効果は重なる："+f.desc);renderCamp();});
+if(G.caps<f.price||eatenFoods.length>=3)return;G.caps-=f.price;eatenFoods.push(f);if(eatenFoods.length>=3)setAchFlag("food3");sfx.heal();campMsg("🍖 「"+f.name+"」を作って食べた！（"+eatenFoods.length+"/3品）効果は重なる："+f.desc);renderCamp();});
 fh.appendChild(row);
 });
 $("foodNow").textContent=eatenFoods.length?("現在の食事効果（"+eatenFoods.length+"/3品・効果は重なる）："+eatenFoods.map(function(f){return f.name+"［"+f.buffText+"］"}).join(" ＋ ")):"";
@@ -1572,6 +1841,7 @@ wbtn.addEventListener("click",function(ev){
 if(ev&&ev.preventDefault)ev.preventDefault();
 if(G.caps<200)return;
 G.caps-=200;G.women++;
+checkAchievements();
 sfx.win();
 campMsg("💋 "+wn.line+"<br>（抱いた女の数："+G.women+"）");
 $("campCaps").textContent=G.caps.toLocaleString();
@@ -1582,7 +1852,8 @@ updateCampBadges();saveGame();
 wm.appendChild(row);
 });
 refreshWomenBtns();
-$("nextStageBtn").textContent="▶ STAGE "+(G.stage+1)+" へ出発";
+$("nextStageBtn").textContent="▶ STAGE "+(G.stage+1)+"（"+biomeFor(G.stage+1).name+"）へ出発";
+renderCampNPC();
 updateCampBadges();
 if(G.mode==="camp")saveGame();
 }
@@ -1606,7 +1877,7 @@ var a=slotSyms[irand(0,5)],b=slotSyms[irand(0,5)],c=slotSyms[irand(0,5)];
 // slight kindness: 1% chance to force a pair into a triple
 if(Math.random()<0.01){b=a;c=a}
 $("reel0").textContent=a;$("reel1").textContent=b;$("reel2").textContent=c;
-if(a===b&&b===c){var win=bet*slotPays[a];G.caps+=win;sfx.win();$("slotMsg").textContent="🎉 大当たり！ "+a+"×3 で +"+win.toLocaleString()+" お金！"}
+if(a===b&&b===c){var win=bet*slotPays[a];G.caps+=win;setAchFlag("gambleBig");sfx.win();$("slotMsg").textContent="🎉 大当たり！ "+a+"×3 で +"+win.toLocaleString()+" お金！"}
 else if(a===b||b===c||a===c){var win2=Math.round(bet*0.5);G.caps+=win2;sfx.coin();$("slotMsg").textContent="2つ揃った。+"+win2+" お金戻ってきた。"}
 else{$("slotMsg").textContent="ハズレ… 荒野の風が吹く。"}
 renderCamp();
@@ -1670,7 +1941,7 @@ for(var i=0;i<5;i++)if(!poker.held[i])poker.hand[i]=poker.deck.pop();
 poker.phase="done";
 var res=evalPoker(poker.hand);
 var win=poker.bet*res.pay;
-if(win>0){G.caps+=win;if(res.pay>=8)sfx.win();else sfx.coin();
+if(win>0){G.caps+=win;if(res.pay>=9)setAchFlag("gambleBig");if(res.pay>=8)sfx.win();else sfx.coin();
 $("pokerMsg").textContent="🃏 "+res.name+"！ "+res.pay+"倍で +"+win.toLocaleString()+" お金"+(res.pay===1?"（賭け金が戻った）":"")}
 else{$("pokerMsg").textContent="🃏 "+res.name+"… 配当なし。荒野の風が吹く。"}
 renderPoker();renderCamp();
@@ -1711,7 +1982,7 @@ diceBet=0;renderCamp();
 /* ================= flow ================= */
 function recordRun(){
 if(!G||G.recorded)return;G.recorded=true;
-saveRun({date:new Date().toISOString().slice(0,10),stage:G.stage,score:G.score,kills:G.kills,women:G.women});
+saveRun({date:new Date().toISOString().slice(0,10),stage:G.stage,score:G.score,kills:G.kills,women:G.women,mode:G.daily?"daily":(G.diff||"normal")});
 }
 function showEnding(){
 joyEnd();
@@ -1719,6 +1990,20 @@ G.mode="ending";
 $("combo").classList.remove("on");
 $("hud").classList.remove("on");$("controls").classList.remove("on");$("remain").classList.remove("on");$("bossBar").classList.remove("on");$("hint").classList.remove("on");
 /* record is saved when the run finally ends (death / retire / title), so endless play is not double-counted */
+var nextMode=G.diff==="normal"?"hard":(G.diff==="hard"?"nightmare":null);
+var unlockMsg="";
+if(nextMode&&!modeUnlocked(nextMode)){
+var mm=loadModes();mm[nextMode]=true;saveModes(mm);
+unlockMsg="🔓 "+DIFFS[nextMode].name+" MODE 解放！ タイトルで選べるようになった";
+}else if(nextMode){
+unlockMsg="🔓 "+DIFFS[nextMode].name+" MODE は解放済み。タイトルで選べる";
+}else{
+unlockMsg="🌙 NIGHTMARE制覇。荒野の王は、あんただ";
+}
+$("endUnlock").textContent=unlockMsg;
+setAchFlag("clear100");
+if(G.diff==="hard")setAchFlag("hardClear");
+if(G.diff==="nightmare")setAchFlag("nightmareClear");
 sfx.win();stopBGM();if(bgm.on)startCampBGM();
 $("enStage").textContent=G.stage;$("enScore").textContent=G.score.toLocaleString();$("enKills").textContent=G.kills;$("enWomen").textContent=G.women;
 showScreen("endScreen");
@@ -1745,10 +2030,13 @@ joyEnd();paused=false;
 if(G&&(G.mode==="camp"||G.mode==="pause"||G.mode==="ending")){recordRun();clearSave()}
 G=null;
 $("hud").classList.remove("on");$("controls").classList.remove("on");$("remain").classList.remove("on");$("bossBar").classList.remove("on");
-refreshBestLine();refreshContinueBtn();
+refreshBestLine();refreshContinueBtn();renderModeSelect();
 showScreen("titleScreen");
 }
 function refreshBestLine(){
+checkAchievements(true);
+var tl=$("titleLine");
+if(tl)tl.innerHTML="称号：<b>"+currentTitle()+"</b>";
 var el=$("bestLine");
 if(loadRuns().length===0){el.textContent="";return}
 el.innerHTML="ベスト記録 ― 到達 STAGE <b>"+bestOf("stage")+"</b> ／ ハイスコア <b>"+bestOf("score").toLocaleString()+"</b> ／ 撃破 <b>"+bestOf("kills")+"</b> ／ 抱いた女 <b>"+bestOf("women")+"</b>";
@@ -1767,8 +2055,22 @@ var list=$("rankList");list.innerHTML="";
 if(runs.length===0){list.innerHTML='<div class="rank-empty">まだ記録がない。<br>荒野へ出て、最初の伝説を作ろう。</div>';return}
 runs.forEach(function(r,i){
 var val=rankKey==="score"?r.score.toLocaleString():r[rankKey];
+var modeName=r.mode==="daily"?"📅 DAILY":(DIFFS[r.mode]?DIFFS[r.mode].name:"NORMAL");
+var modeColor=r.mode==="daily"?"#8fe63c":(DIFFS[r.mode]?DIFFS[r.mode].color:"#b8a888");
 var row=document.createElement("div");row.className="rank-row"+(i===0?" top1":"");
-row.innerHTML='<span class="no">'+(i+1)+'</span><span class="rv">'+val+'<small style="font-size:12px;color:var(--muted)"> '+RANK_LABEL[rankKey]+'</small></span><span class="rm">'+r.date+'<br>STAGE '+r.stage+' ／ スコア '+r.score.toLocaleString()+'<br>撃破 '+r.kills+' ／ 抱いた女 '+r.women+'</span>';
+row.innerHTML='<span class="no">'+(i+1)+'</span><span class="rv">'+val+'<small style="font-size:12px;color:var(--muted)"> '+RANK_LABEL[rankKey]+'</small></span><span class="rm"><span class="rank-mode" style="color:'+modeColor+'">'+modeName+'</span> '+r.date+'<br>STAGE '+r.stage+' ／ スコア '+r.score.toLocaleString()+'<br>撃破 '+r.kills+' ／ 抱いた女 '+r.women+'</span>';
+list.appendChild(row);
+});
+renderAchievements();
+}
+function renderAchievements(){
+checkAchievements(true);
+var a=loadAch(),got=Object.keys(a.unlocked).length;
+$("achTitleLine").innerHTML="称号：<b style='color:var(--accent)'>"+currentTitle()+"</b>（実績 "+got+" / "+ACHIEVEMENTS.length+"）";
+var list=$("achList");list.innerHTML="";
+ACHIEVEMENTS.forEach(function(ac){
+var row=document.createElement("div");row.className="ach-row"+(a.unlocked[ac.id]?" got":"");
+row.innerHTML='<span class="ai">'+ac.icon+'</span><span><b>'+ac.name+(a.unlocked[ac.id]?' <small style="color:var(--rad)">'+a.unlocked[ac.id]+' 解除</small>':"")+'</b><small>'+ac.desc+'</small></span>';
 list.appendChild(row);
 });
 }
@@ -1802,12 +2104,36 @@ return;
 armedAt=-1;clearTimeout(timer);btn.textContent=orig;action();
 });
 }
+function renderModeSelect(){
+if(!modeUnlocked(selDiff))selDiff="normal";
+var box=$("modeSelect");box.innerHTML="";
+["normal","hard","nightmare"].forEach(function(id){
+var d=DIFFS[id],unlocked=modeUnlocked(id);
+var b=document.createElement("button");b.type="button";
+b.className=selDiff===id?("sel"+(id!=="normal"?" sel-"+id:"")):"";
+b.disabled=!unlocked;
+b.innerHTML=(unlocked?"":"🔒 ")+d.name+"<small>"+(unlocked?d.desc:(id==="hard"?"STAGE 100クリアで解放":"HARDで100クリアで解放"))+"</small>";
+b.addEventListener("click",function(){selDiff=id;var m=loadModes();m.selected=id;saveModes(m);beep(760,0.06,"square",0.04);renderModeSelect()});
+box.appendChild(b);
+});
+$("modeNote").textContent=selDiff==="normal"?"難易度：NORMAL（STAGE 100クリアでHARD解放）":"難易度："+DIFFS[selDiff].name+" ― "+DIFFS[selDiff].desc;
+var rule=dailyRuleFor(todayKey());
+$("dailyBtn").textContent="📅 日替わりチャレンジ（"+rule.name+"）";
+$("dailyLine").textContent="今日のルール："+rule.desc+"（難易度は上の選択と組み合わさる）";
+}
 var startArmed=false,startArmTimer=null;
 $("startBtn").addEventListener("click",function(){
 if(loadSave()&&!startArmed){startArmed=true;$("startBtn").textContent="⚠ セーブが消えるよ？ もう一度タップではじめから";clearTimeout(startArmTimer);startArmTimer=setTimeout(function(){startArmed=false;$("startBtn").textContent="▶ 荒野へ出る（はじめから）"},3000);return}
 startArmed=false;$("startBtn").textContent="▶ 荒野へ出る（はじめから）";
-audio();abilityLv={atk:0,gun:0,def:0,spd:0,hp:0};newRun()});
-$("retryBtn").addEventListener("click",function(){if(!G||G.mode!=="over")return;audio();abilityLv={atk:0,gun:0,def:0,spd:0,hp:0};newRun()});
+audio();abilityLv={atk:0,gun:0,def:0,spd:0,hp:0};newRun(selDiff,null)});
+$("retryBtn").addEventListener("click",function(){if(!G||G.mode!=="over")return;audio();var d=G.diff,dl=G.daily;abilityLv={atk:0,gun:0,def:0,spd:0,hp:0};newRun(d,dl)});
+var dailyArmed=false,dailyArmTimer=null;
+$("dailyBtn").addEventListener("click",function(){
+if(loadSave()&&!dailyArmed){dailyArmed=true;$("dailyBtn").textContent="⚠ セーブが消えるよ？ もう一度タップで日替わり開始";clearTimeout(dailyArmTimer);dailyArmTimer=setTimeout(function(){dailyArmed=false;renderModeSelect()},3000);return}
+dailyArmed=false;
+audio();abilityLv={atk:0,gun:0,def:0,spd:0,hp:0};newRun(selDiff,dailyRuleFor(todayKey()));
+});
+$("npcBtn").addEventListener("click",function(){npcIdx=(npcIdx+1)%NPCS.length;beep(700,0.05,"square",0.03);renderCampNPC()});
 $("rankBtn").addEventListener("click",function(){renderRank();showScreen("rankScreen")});
 $("overRankBtn").addEventListener("click",function(){renderRank();showScreen("rankScreen")});
 $("rankBackBtn").addEventListener("click",function(){if(G&&(G.mode==="over")){showScreen("overScreen")}else if(G&&G.mode==="camp"){showScreen("campScreen")}else showScreen("titleScreen")});
@@ -1832,7 +2158,7 @@ armConfirm($("campQuitBtn"),"本当にリタイアする？ もう一度タッ�
 $("endlessBtn").addEventListener("click",function(){if(!G||G.mode!=="ending")return;openCamp()});
 armConfirm($("endTitleBtn"),"本当にタイトルに戻る？ もう一度タップ（記録は残る）",function(){recordRun();toTitle()});
 armConfirm($("overTitleBtn"),"本当にタイトルに戻る？ もう一度タップ",function(){toTitle()});
-document.querySelectorAll("#campTabs button").forEach(function(b){b.addEventListener("click",function(){setCampTab(b.getAttribute("data-tab"));$("campScreen").scrollTop=0})});
+document.querySelectorAll("#campTabs button").forEach(function(b){b.addEventListener("click",function(){setCampTab(b.getAttribute("data-tab"),true);$("campScreen").scrollTop=0})});
 $("continueBtn").addEventListener("click",continueGame);
 $("slotBet50").addEventListener("click",function(){spinSlot(50)});
 $("slotBet150").addEventListener("click",function(){spinSlot(150)});
@@ -1863,7 +2189,7 @@ var musicBtn=$("musicBtn");
 function syncMusicBtn(){musicBtn.classList.toggle("off",!bgm.on)}
 musicBtn.addEventListener("click",function(){bgm.on=!bgm.on;if(bgm.on){if(G&&(G.mode==="camp"||G.mode==="ending"))startCampBGM();else startBGM()}else{stopBGM();stopCampBGM()}syncMusicBtn()});
 syncMusicBtn();
-refreshBestLine();refreshContinueBtn();
+refreshBestLine();refreshContinueBtn();renderModeSelect();
 </script>
 </body>
 </html>
