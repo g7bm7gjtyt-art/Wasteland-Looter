@@ -225,7 +225,7 @@ canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block;touch
 <h2>🎯 目的：STAGE 100の支配者を倒せ</h2>
 <ul>
 <li>広場（アリーナ）で敵を全滅させると<b>キャンプ</b>へ。キャンプで体力全快＆買い物・強化をして、次のステージへ出る繰り返し。</li>
-<li>5ステージごとにボスが現れる。ボスは<b>ザコを全滅させた後に警告（WARNING）と共に登場</b>する、かなり鬼畜な相手だ。<b>STAGE 100のラスボス「ウェイストランド・タイラント」</b>を倒せば<b>クリア</b>。その後もエンドレスで遊び続けられる。後半ほど敵は数が増え、5ステージごとに硬く・痛くなる。</li>
+<li>5ステージごとにボスが現れる。ボスは<b>ザコを全滅させた後に警告（WARNING）と共に登場</b>する。序盤のボスは控えめだが、後半ほど鬼畜になっていく。<b>STAGE 100のラスボス「ウェイストランド・タイラント」</b>を倒せば<b>クリア</b>。その後もエンドレスで遊び続けられる。後半ほど敵は数が増え、5ステージごとに硬く・痛くなる。</li>
 <li><b>オートセーブ</b>：キャンプに着くたび自動で保存される。ブラウザを閉じても、タイトルの「つづきから」でそのキャンプから再開できる（戦闘中に閉じた場合は直前のキャンプから）。</li>
 </ul>
 <h2 style="margin-top:12px">あそびかた</h2>
@@ -333,7 +333,7 @@ canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block;touch
 </div>
 <div class="gamble-sub">
 <h4>🃏 ポーカー（5枚ドロー）</h4>
-<p class="note">賭けて5枚配られる。残したいカードをタップして<b>HOLD</b>し、「交換する」で残りを替える。役で配当が決まる：ワンペア1倍（返金）／ツーペア3倍／スリーカード5倍／ストレート8倍／フラッシュ10倍／フルハウス15倍／フォーカード40倍／ストレートフラッシュ100倍／ロイヤル250倍。</p>
+<p class="note">賭けて5枚配られる。残したいカードをタップして<b>HOLD</b>し、「交換する」で残りを替える。役で配当が決まる：ワンペアは<b>J以上で1倍（返金）</b>、J未満は配当なし／ツーペア2倍／スリーカード3倍／ストレート4倍／フラッシュ6倍／フルハウス9倍／フォーカード25倍／ストレートフラッシュ100倍／ロイヤル250倍。</p>
 <div class="poker-cards" id="pokerCards"></div>
 <div class="slot-btns">
 <button id="pokerBet50">50で配る</button>
@@ -630,8 +630,9 @@ G={mode:"battle",stage:1,score:0,kills:0,caps:120,women:0,time:0,recorded:false,
 player:{x:WORLD.w/2,y:WORLD.h/2,r:17,hp:120,maxHp:120,baseMaxHp:120,speed:268,face:0,atkCd:0,hurtT:0,invulnT:0,dead:false,
 weapon:{name:"10mmピストル",icon:"🔫",dmg:11,rate:3.4,range:240,spd:660,pellets:1,snd:"pistol"},
 armor:{name:"布の服",icon:"🧥",def:2},atkMul:1,fireMul:1,defBonus:0,spdMul:1,specials:{},shield:0,grenadeT:3,droneA:0},
-buffs:[],power:{pierce:0,spread:0,rapid:0,invuln:0},enemies:[],queue:0,bullets:[],ebullets:[],shells:[],parts:[],texts:[],rings:[],pickups:[],obstacles:[],debris:[],stains:[],boss:null,bossPending:false,bossDef:null,bossAlertT:0,event:null,stageHint:"",shake:0,cam:{x:0,y:0},spawnT:0,combo:0,comboT:0};
-eatenFoods=[];
+buffs:[],power:{pierce:0,spread:0,rapid:0,invuln:0},enemies:[],queue:0,bullets:[],ebullets:[],shells:[],parts:[],texts:[],rings:[],pickups:[],obstacles:[],debris:[],stains:[],boss:null,bossPending:false,bossDef:null,bossAlertT:0,bossRequired:false,bossDefeated:false,clearT:0,pendingEnd:false,modeBeforePause:"battle",event:null,stageHint:"",shake:0,cam:{x:0,y:0},spawnT:0,combo:0,comboT:0};
+eatenFoods=[];paused=false;
+$("bossAlert").classList.remove("on");$("bossBar").classList.remove("on");
 genStage(1);
 saveGame();
 showScreen(null);
@@ -655,9 +656,9 @@ function anyHeal2(){for(var i=0;i<G.buffs.length;i++)if(G.buffs[i].heal2)return 
 /* ================= stage gen ================= */
 function genStage(s){
 var p=G.player;
-G.enemies=[];G.bullets=[];G.ebullets=[];G.shells=[];G.pickups=[];G.texts=[];G.parts=[];G.rings=[];G.stains=[];G.boss=null;G.bossPending=false;G.bossDef=null;G.bossAlertT=0;G.spawnT=0;$("bossAlert").classList.remove("on");
+G.enemies=[];G.bullets=[];G.ebullets=[];G.shells=[];G.pickups=[];G.texts=[];G.parts=[];G.rings=[];G.stains=[];G.boss=null;G.bossPending=false;G.bossDef=null;G.bossAlertT=0;G.bossRequired=false;G.bossDefeated=false;G.clearT=0;G.pendingEnd=false;G.combo=0;G.comboT=0;G.spawnT=0;$("bossAlert").classList.remove("on");$("bossBar").classList.remove("on");$("combo").classList.remove("on");
 G.power={pierce:0,spread:0,rapid:0,invuln:0};
-p.x=WORLD.w/2;p.y=WORLD.h/2;p.hp=effMaxHp();p.shield=p.specials.shield?40:0;
+p.x=WORLD.w/2;p.y=WORLD.h/2;p.hp=effMaxHp();p.dead=false;p.hurtT=0;p.invulnT=0;p.atkCd=0;p.shield=p.specials.shield?40:0;
 G.obstacles=[];G.debris=[];
 var i;
 for(i=0;i<90;i++)G.debris.push({x:rand(30,WORLD.w-30),y:rand(30,WORLD.h-30),r:rand(3,15),rot:rand(0,TAU),k:irand(0,4)});
@@ -704,11 +705,17 @@ if(G.event.queueMul)G.queue=Math.round(G.queue*G.event.queueMul);
 }
 if(isBoss){
 var bt;
-var bossHp=Math.round(1500*hpMul*(1+s/32));
-if(s===100)bt={id:"tyrant",name:"ウェイストランド・タイラント",hp:bossHp,dmg:Math.round(38*dmgMul),spd:112,r:58,caps:5000,score:50000,color:"#5e2430"};
-else bt={id:"boss",name:"荒野の王 デスクロー",hp:bossHp,dmg:Math.round(32*dmgMul),spd:112,r:47,caps:500+s*20,score:3000+s*180,color:"#6e3a2c"};
-/* boss waits off-stage: it only appears, with a WARNING, once every minion is dead */
-G.bossPending=true;G.bossDef=bt;
+/* boss strength ramps with stage: the first bosses are a warm-up
+   (STAGE 5 was a wall), full brutality only from STAGE 50 on */
+var bossRamp=Math.min(1,s/50);
+var bossHp=Math.round(1500*hpMul*(1+s/32)*(0.35+0.65*bossRamp));
+var bossDmgMul=0.55+0.45*bossRamp;
+var bossSpd=Math.round(92+20*bossRamp);
+if(s===100)bt={id:"tyrant",name:"ウェイストランド・タイラント",hp:bossHp,dmg:Math.round(38*dmgMul*bossDmgMul),spd:112,r:58,caps:5000,score:50000,color:"#5e2430"};
+else bt={id:"boss",name:"荒野の王 デスクロー",hp:bossHp,dmg:Math.round(32*dmgMul*bossDmgMul),spd:bossSpd,r:47,caps:500+s*20,score:3000+s*180,color:"#6e3a2c"};
+/* boss waits off-stage: it only appears, with a WARNING, once every minion is dead.
+   bossRequired/bossDefeated gate the stage clear: no camp until the boss dies. */
+G.bossPending=true;G.bossDef=bt;G.bossRequired=true;G.bossDefeated=false;
 G.stageHint=s===100?"⚠ 最終決戦 STAGE 100 ― まずザコを全滅させろ。タイラントはその後に来る":"⚠ STAGE "+s+" ボス戦 ― ザコを全滅させるとボスが現れる";
 }else{
 G.stageHint="STAGE "+s+" ― 敵を全滅させろ";
@@ -717,7 +724,7 @@ if(G.event)G.stageHint=G.event.name+" "+G.event.desc;
 updateHUD();
 }
 function startBossAlert(){
-if(!G.bossPending||G.bossAlertT>0)return;
+if(!G.bossPending||G.bossAlertT>0||G.mode!=="battle"||G.player.dead||G.bossDefeated)return;
 G.bossAlertT=2.8;
 $("bossAlertName").textContent=G.bossDef.name+" 接近中";
 $("bossAlert").classList.add("on");
@@ -725,6 +732,7 @@ beep(196,0.5,"sawtooth",0.09);setTimeout(function(){beep(196,0.5,"sawtooth",0.09
 G.shake=Math.max(G.shake,6);
 }
 function spawnBossNow(){
+if(G.mode!=="battle"||G.player.dead||G.bossDefeated||!G.bossDef){G.bossAlertT=0;$("bossAlert").classList.remove("on");return}
 var p=G.player,a=rand(0,TAU);
 G.bossPending=false;G.bossAlertT=0;
 $("bossAlert").classList.remove("on");
@@ -859,14 +867,15 @@ addText(e.x,e.y-e.r-22,"+"+caps+" お金","#e8b921",15);
 if(Math.random()<(e.isBoss?0.9:0.17))G.pickups.push({x:e.x+rand(-20,20),y:e.y+rand(-20,20),kind:"heal",r:13,bob:rand(0,TAU)});
 if(Math.random()<(e.isBoss?1:0.12)){var pd=POWERUPS[irand(0,POWERUPS.length-1)];G.pickups.push({x:e.x+rand(-26,26),y:e.y+rand(-26,26),kind:"pow_"+pd.id,r:14,bob:rand(0,TAU)})}
 if(e.isBoss){
-G.boss=null;$("bossBar").classList.remove("on");
+G.boss=null;G.bossDefeated=true;$("bossBar").classList.remove("on");
 if(G.stage===100&&!G.clearedGame){G.clearedGame=true;G.pendingEnd=true}
 }
 checkStageClear();updateHUD();
 }
 function collectAllCaps(){return 0}
 function checkStageClear(){
-if(G.mode!=="battle"||G.queue>0||G.enemies.length>0||G.player.dead||G.bossPending||G.bossAlertT>0)return;
+if(G.mode!=="battle"||G.queue>0||G.enemies.length>0||G.player.dead||G.bossPending||G.bossAlertT>0||G.boss)return;
+if(G.bossRequired&&!G.bossDefeated)return; /* boss stage: never clear before the boss dies */
 collectAllCaps();
 G.mode="clearing";G.clearT=1.4;
 sfx.clear();toast("STAGE "+G.stage+" 制圧！");
@@ -936,6 +945,7 @@ if(parts.length){bh.textContent=parts.join("　");bh.classList.add("on")}else bh
 function collideObstacles(o){for(var i=0;i<G.obstacles.length;i++){var ob=G.obstacles[i],dx=o.x-ob.x,dy=o.y-ob.y,d=Math.hypot(dx,dy),min=o.r+ob.r-4;if(d>0&&d<min){o.x=ob.x+dx/d*min;o.y=ob.y+dy/d*min}}o.x=clamp(o.x,o.r,WORLD.w-o.r);o.y=clamp(o.y,o.r,WORLD.h-o.r)}
 function update(dt){
 var p=G.player;
+if(p.dead)return; /* death ends the stage here: nothing after may clear it */
 G.time+=dt;
 p.hurtT=Math.max(0,p.hurtT-dt);p.invulnT=Math.max(0,p.invulnT-dt);
 if(p.specials.shield&&p.shield<40)p.shield=Math.min(40,p.shield+dt*2.2);
@@ -953,7 +963,10 @@ var baseA=rand(0,TAU);
 for(var wi=0;wi<burst;wi++)spawnFromQueue(baseA+rand(-0.55,0.55)+(G.stage>=30&&wi%3===2?Math.PI:0));
 G.spawnT=rand(1.1,1.9);
 }
-if(G.bossAlertT>0){G.bossAlertT-=dt;if(G.bossAlertT<=0)spawnBossNow()}
+/* self-heal: if a boss stage somehow lost its pending flag (death/retry/
+   restore edge), re-arm it instead of letting the stage clear boss-less */
+if(G.mode==="battle"&&G.bossRequired&&!G.bossDefeated&&!G.boss&&!G.bossPending&&G.bossAlertT<=0&&G.queue<=0&&G.enemies.length===0)G.bossPending=true;
+if(G.bossAlertT>0){if(G.mode!=="battle"||G.player.dead){G.bossAlertT=0;$("bossAlert").classList.remove("on")}else{G.bossAlertT-=dt;if(G.bossAlertT<=0)spawnBossNow()}}
 else if(G.bossPending&&G.queue<=0&&G.enemies.length===0&&G.mode==="battle"&&!G.player.dead)startBossAlert();
 if(G.mode==="clearing"){G.clearT-=dt;if(G.clearT<=0){finishStage();return}}
 // movement
@@ -1040,7 +1053,7 @@ else{mvx=(-dy/d)*en.strafe*0.4;mvy=(dx/d)*en.strafe*0.4;msp=en.spd*0.45}
 var enraged=en.hp<en.maxHp*0.4;
 mvx=dx/d;mvy=dy/d;msp=en.spd*(enraged?1.55:1);
 if(en.state==="tele"){msp=0;if(en.stateT<=0){en.state="dash";en.stateT=0.42;en.dashA=Math.atan2(dy,dx)}}
-else if(en.state==="dash"){mvx=Math.cos(en.dashA);mvy=Math.sin(en.dashA);msp=en.spd*3.9;if(en.stateT<=0)en.state=""}
+else if(en.state==="dash"){mvx=Math.cos(en.dashA);mvy=Math.sin(en.dashA);msp=en.spd*(G.stage<15?3.1:(G.stage<35?3.5:3.9));if(en.stateT<=0)en.state=""}
 else if(en.t2<=0&&d<580&&d>110){en.state="tele";en.stateT=0.42;en.t2=rand(2.6,3.8)*(enraged?0.6:1)}
 }else if(beh==="charger"){
 if(en.state==="tele"){msp=0;if(en.stateT<=0){en.state="dash";en.stateT=0.34;en.dashA=Math.atan2(dy,dx)}}
@@ -1068,8 +1081,8 @@ if(en.shellCd<=0&&d<680){en.shellCd=rand(2.8,3.8);G.shells.push({x:p.x+rand(-30,
 }else if(en.type.ranged&&beh==="shooter"&&en.shootCd<=0&&d<470){en.shootCd=en.type.id==="robot"?1.6:2.1;G.ebullets.push({x:en.x,y:en.y,vx:dx/d*350,vy:dy/d*350,dmg:en.dmg,life:1.7});beep(300,0.06,"square",0.018,-100)}
 if(en.isBoss){
 en.phase+=dt;en.shellCd-=dt;
-if(en.shellCd<=0&&d<680){en.shellCd=en.hp<en.maxHp*0.4?1.8:2.6;var nb=en.hp<en.maxHp*0.4?13:9;for(var sb=0;sb<nb;sb++){var sa=Math.atan2(dy,dx)+(sb-(nb-1)/2)*0.15;G.ebullets.push({x:en.x,y:en.y,vx:Math.cos(sa)*385,vy:Math.sin(sa)*385,dmg:Math.round(en.dmg*0.55),life:1.9})}beep(150,0.1,"sawtooth",0.03,-60)}
-if(en.phase>6){en.phase=0;var nAdd=G.stage>=100?4:3;for(var s=0;s<nAdd;s++){var mm=G.pool[irand(0,G.pool.length-1)];var mo=spawnEnemy(mm,G.stageHpMul,G.stageDmgMul,false,en.x+rand(-90,90),en.y+rand(-90,90));mo.x=clamp(mo.x,30,WORLD.w-30);mo.y=clamp(mo.y,30,WORLD.h-30)}}
+if(en.shellCd<=0&&d<680){var enr=en.hp<en.maxHp*0.4;en.shellCd=(G.stage<15?3.6:(G.stage<35?3.0:2.6))*(enr?0.7:1);var nb=G.stage<15?(enr?7:5):(G.stage<35?(enr?10:7):(enr?13:9));for(var sb=0;sb<nb;sb++){var sa=Math.atan2(dy,dx)+(sb-(nb-1)/2)*0.15;G.ebullets.push({x:en.x,y:en.y,vx:Math.cos(sa)*385,vy:Math.sin(sa)*385,dmg:Math.round(en.dmg*0.55),life:1.9})}beep(150,0.1,"sawtooth",0.03,-60)}
+if(en.phase>(G.stage<15?9:(G.stage<35?7.5:6))){en.phase=0;var nAdd=G.stage>=100?4:(G.stage<15?2:3);for(var s=0;s<nAdd;s++){var mm=G.pool[irand(0,G.pool.length-1)];var mo=spawnEnemy(mm,G.stageHpMul,G.stageDmgMul,false,en.x+rand(-90,90),en.y+rand(-90,90));mo.x=clamp(mo.x,30,WORLD.w-30);mo.y=clamp(mo.y,30,WORLD.h-30)}}
 }
 }
 for(var sp2=0;sp2<3;sp2++)for(var s1=0;s1<G.enemies.length;s1++)for(var s2=s1+1;s2<G.enemies.length;s2++){
@@ -1111,6 +1124,11 @@ if(G.boss){$("bossBar").classList.add("on");$("bossName").textContent=G.boss.typ
 $("remainText").textContent=G.enemies.length+G.queue+(G.bossPending?1:0);
 }
 function finishStage(){
+/* last gate before camp: a boss stage only finishes with the boss dead */
+if(G.mode!=="clearing"||G.player.dead||G.queue>0||G.enemies.length>0||G.bossPending||G.bossAlertT>0||G.boss||(G.bossRequired&&!G.bossDefeated)){
+if(G.mode==="clearing"&&!G.player.dead){G.mode="battle";if(G.bossRequired&&!G.bossDefeated&&!G.boss)G.bossPending=true;updateHUD()}
+return;
+}
 collectAllCaps();
 G.score+=100+G.stage*50;
 if(G.event&&G.event.bonus){G.caps+=G.event.bonus;toast("👹 大群制圧ボーナス +"+G.event.bonus+" お金！")}
@@ -1410,7 +1428,7 @@ if(!G||G.player.dead||G.mode==="over")return;
 if(G.mode!=="camp"&&G.stage>1&&G.mode!=="battle"&&G.mode!=="clearing")return;
 /* mid-battle saves keep the camp checkpoint (stage already cleared) */
 var p=G.player;
-var data={v:1,stage:G.mode==="camp"?G.stage:Math.max(0,G.stage-1),score:G.score,kills:G.kills,caps:G.caps,women:G.women,clearedGame:!!G.clearedGame,
+var data={v:1,stage:G.mode==="camp"?G.stage:Math.max(0,G.stage-1),bossDefeated:G.mode==="camp"?!!G.bossDefeated:false,score:G.score,kills:G.kills,caps:G.caps,women:G.women,clearedGame:!!G.clearedGame,
 abilityLv:abilityLv,eaten:eatenFoods.map(function(f){return f.id}),
 weapon:p.weapon,armor:p.armor,atkMul:p.atkMul,fireMul:p.fireMul,defBonus:p.defBonus,spdMul:p.spdMul,baseMaxHp:p.baseMaxHp,specials:p.specials};
 try{store.set(SAVE_KEY,JSON.stringify(data))}catch(e){}
@@ -1421,20 +1439,28 @@ function clearSave(){try{localStorage.removeItem(SAVE_KEY)}catch(e){}try{store.s
 function refreshContinueBtn(){
 var btn=$("continueBtn");if(!btn)return;
 var d=loadSave();
-if(d){btn.style.display="block";btn.textContent="▶ つづきから（STAGE "+(d.stage+1)+" のキャンプ／お金 "+Number(d.caps||0).toLocaleString()+"）";$("startBtn").className="ghost-btn"}
+if(d){var cst=checkpointStageOf(d);btn.style.display="block";btn.textContent="▶ つづきから（STAGE "+(cst+1)+" 挑戦前のキャンプ／お金 "+Number(d.caps||0).toLocaleString()+"）";$("startBtn").className="ghost-btn"}
 else{btn.style.display="none";$("startBtn").className="big-btn"}
 }
+/* A camp checkpoint on a boss stage is only valid with proof the boss died.
+   Legacy saves (written before bossDefeated was recorded) that sit in the
+   camp right after a boss stage roll back to the pre-boss camp, so a boss
+   can never be skipped by restoring. */
+function checkpointStageOf(d){var st=d.stage||0;if(st>0&&st%5===0&&d.bossDefeated!==true)st=st-1;return st}
 function continueGame(){
+if(G)return; /* continue is a title-screen action only */
 var d=loadSave();if(!d)return;
 audio();
 abilityLv=d.abilityLv||{atk:0,gun:0,def:0,spd:0,hp:0};
 newRunFromSave(d);
 }
 function newRunFromSave(d){
-G={mode:"camp",stage:d.stage||0,score:d.score||0,kills:d.kills||0,caps:d.caps||0,women:d.women||0,time:0,recorded:false,clearedGame:!!d.clearedGame,
+var cst=checkpointStageOf(d);
+G={mode:"camp",stage:cst,score:d.score||0,kills:d.kills||0,caps:d.caps||0,women:d.women||0,time:0,recorded:false,clearedGame:!!d.clearedGame,
 player:{x:WORLD.w/2,y:WORLD.h/2,r:17,hp:120,maxHp:120,baseMaxHp:d.baseMaxHp||120,speed:268,face:0,atkCd:0,hurtT:0,invulnT:0,dead:false,walk:0,
 weapon:d.weapon,armor:d.armor,atkMul:d.atkMul||1,fireMul:d.fireMul||1,defBonus:d.defBonus||0,spdMul:d.spdMul||1,specials:d.specials||{},shield:0,grenadeT:3,droneA:0},
-buffs:[],power:{pierce:0,spread:0,rapid:0,invuln:0},enemies:[],queue:0,bullets:[],ebullets:[],shells:[],parts:[],texts:[],rings:[],pickups:[],obstacles:[],debris:[],stains:[],boss:null,bossPending:false,bossDef:null,bossAlertT:0,event:null,stageHint:"",shake:0,cam:{x:0,y:0},spawnT:0,combo:0,comboT:0};
+buffs:[],power:{pierce:0,spread:0,rapid:0,invuln:0},enemies:[],queue:0,bullets:[],ebullets:[],shells:[],parts:[],texts:[],rings:[],pickups:[],obstacles:[],debris:[],stains:[],boss:null,bossPending:false,bossDef:null,bossAlertT:0,bossRequired:false,bossDefeated:(cst>0&&cst%5===0),clearT:0,pendingEnd:false,modeBeforePause:"battle",event:null,stageHint:"",shake:0,cam:{x:0,y:0},spawnT:0,combo:0,comboT:0};
+paused=false;$("bossAlert").classList.remove("on");$("bossBar").classList.remove("on");
 eatenFoods=(d.eaten||[]).map(function(id){for(var i=0;i<FOODS.length;i++)if(FOODS[i].id===id)return FOODS[i];return null}).filter(Boolean);
 openCamp(true);
 }
@@ -1448,7 +1474,8 @@ $("hud").classList.remove("on");$("controls").classList.remove("on");$("remain")
 stopBGM();if(bgm.on)startCampBGM();
 if(!fromSave)eatenFoods=[];
 $("campQuitBtn").textContent="リタイアしてタイトルへ（記録は残る）";
-$("campSub").textContent=G.stage===0?"荒野の入口のキャンプ。買い物を済ませたら STAGE 1 へ。ラスボスは STAGE 100。":("STAGE "+G.stage+" 制圧！ 体力は全快した。買い物を済ませたら次のステージへ。"+(G.stage<100?"（ラスボスは STAGE 100）":""));
+var nextSt=G.stage+1;
+$("campSub").textContent=(G.stage===0?"荒野の入口のキャンプ。買い物を済ませたら STAGE 1 へ。ラスボスは STAGE 100。":("STAGE "+G.stage+" 制圧済み！ 体力は全快した。買い物を済ませたら STAGE "+nextSt+" へ。"))+(nextSt%5===0?" ⚠ 次はボス戦 ― ボスを倒すまでクリアにならない（まだ倒していない）。":(G.stage>0&&G.stage<100?"（ラスボスは STAGE 100）":""));
 var story=storyFor(G.stage),cs2=$("campStory");
 if(story){cs2.innerHTML="<b>― 物語 ―</b><br>"+story;cs2.classList.add("on")}else cs2.classList.remove("on");
 setCampTab("weapon");
@@ -1626,13 +1653,15 @@ var straight=uniq===5&&(ranks[4]-ranks[0]===4||(ranks[0]===0&&ranks[1]===9&&rank
 var royal=straight&&flush&&ranks[0]===0&&ranks[1]===9;
 if(royal)return{name:"ロイヤルストレートフラッシュ",pay:250};
 if(straight&&flush)return{name:"ストレートフラッシュ",pay:100};
-if(groups[0]===4)return{name:"フォーカード",pay:40};
-if(groups[0]===3&&groups[1]===2)return{name:"フルハウス",pay:15};
-if(flush)return{name:"フラッシュ",pay:10};
-if(straight)return{name:"ストレート",pay:8};
-if(groups[0]===3)return{name:"スリーカード",pay:5};
-if(groups[0]===2&&groups[1]===2)return{name:"ツーペア",pay:3};
-if(groups[0]===2)return{name:"ワンペア",pay:1};
+if(groups[0]===4)return{name:"フォーカード",pay:25};
+if(groups[0]===3&&groups[1]===2)return{name:"フルハウス",pay:9};
+if(flush)return{name:"フラッシュ",pay:6};
+if(straight)return{name:"ストレート",pay:4};
+if(groups[0]===3)return{name:"スリーカード",pay:3};
+if(groups[0]===2&&groups[1]===2)return{name:"ツーペア",pay:2};
+if(groups[0]===2){var pairRank=Object.keys(counts).filter(function(k){return counts[k]===2})[0]|0;
+if(pairRank===0||pairRank>=10)return{name:"ワンペア（J以上）",pay:1};
+return{name:"ワンペア（J未満）",pay:0}}
 return{name:"ノーペア",pay:0};
 }
 function drawPoker(){
@@ -1643,7 +1672,7 @@ var res=evalPoker(poker.hand);
 var win=poker.bet*res.pay;
 if(win>0){G.caps+=win;if(res.pay>=8)sfx.win();else sfx.coin();
 $("pokerMsg").textContent="🃏 "+res.name+"！ "+res.pay+"倍で +"+win.toLocaleString()+" お金"+(res.pay===1?"（賭け金が戻った）":"")}
-else{$("pokerMsg").textContent="🃏 ノーペア… 荒野の風が吹く。"}
+else{$("pokerMsg").textContent="🃏 "+res.name+"… 配当なし。荒野の風が吹く。"}
 renderPoker();renderCamp();
 }
 
@@ -1702,11 +1731,12 @@ setTimeout(function(){$("endStats").style.opacity=1;$("endBtns").classList.add("
 }
 function gameOver(){
 joyEnd();
-G.mode="over";recordRun();clearSave();
+G.mode="over";G.clearT=0;G.pendingEnd=false;G.bossAlertT=0;$("bossAlert").classList.remove("on");
+recordRun();clearSave();
 $("combo").classList.remove("on");
 $("hud").classList.remove("on");$("controls").classList.remove("on");$("remain").classList.remove("on");$("bossBar").classList.remove("on");$("hint").classList.remove("on");
 $("ovStage").textContent=G.stage;$("ovScore").textContent=G.score.toLocaleString();$("ovKills").textContent=G.kills;$("ovWomen").textContent=G.women;
-$("ovGear").innerHTML="お金 <b>"+G.caps.toLocaleString()+"</b> ／ 残り敵 <b>"+(G.enemies.length+G.queue)+"</b> ／ 武器 <b>"+G.player.weapon.name+"</b>（1秒ダメ "+weaponDPS(G.player.weapon)+"）／ 防具 <b>"+G.player.armor.name+"</b>（防御 "+effDef()+"）";
+$("ovGear").innerHTML="お金 <b>"+G.caps.toLocaleString()+"</b> ／ 残り敵 <b>"+(G.enemies.length+G.queue+(G.bossPending?1:0))+"</b> ／ 武器 <b>"+G.player.weapon.name+"</b>（1秒ダメ "+weaponDPS(G.player.weapon)+"）／ 防具 <b>"+G.player.armor.name+"</b>（防御 "+effDef()+"）";
 $("ovBest").innerHTML="自己ベスト ― 到達 STAGE <b>"+bestOf("stage")+"</b> ／ スコア <b>"+bestOf("score").toLocaleString()+"</b> ／ 撃破 <b>"+bestOf("kills")+"</b> ／ 抱いた女 <b>"+bestOf("women")+"</b>";
 showScreen("overScreen");
 }
@@ -1777,12 +1807,13 @@ $("startBtn").addEventListener("click",function(){
 if(loadSave()&&!startArmed){startArmed=true;$("startBtn").textContent="⚠ セーブが消えるよ？ もう一度タップではじめから";clearTimeout(startArmTimer);startArmTimer=setTimeout(function(){startArmed=false;$("startBtn").textContent="▶ 荒野へ出る（はじめから）"},3000);return}
 startArmed=false;$("startBtn").textContent="▶ 荒野へ出る（はじめから）";
 audio();abilityLv={atk:0,gun:0,def:0,spd:0,hp:0};newRun()});
-$("retryBtn").addEventListener("click",function(){audio();abilityLv={atk:0,gun:0,def:0,spd:0,hp:0};newRun()});
+$("retryBtn").addEventListener("click",function(){if(!G||G.mode!=="over")return;audio();abilityLv={atk:0,gun:0,def:0,spd:0,hp:0};newRun()});
 $("rankBtn").addEventListener("click",function(){renderRank();showScreen("rankScreen")});
 $("overRankBtn").addEventListener("click",function(){renderRank();showScreen("rankScreen")});
 $("rankBackBtn").addEventListener("click",function(){if(G&&(G.mode==="over")){showScreen("overScreen")}else if(G&&G.mode==="camp"){showScreen("campScreen")}else showScreen("titleScreen")});
 document.querySelectorAll("#rankTabs button").forEach(function(b){b.addEventListener("click",function(){rankKey=b.getAttribute("data-k");renderRank()})});
 $("nextStageBtn").addEventListener("click",function(){
+if(!G||G.mode!=="camp")return; /* one departure per camp: no double stage skip */
 audio();
 if(poker.phase==="dealt"){campMsg("🃏 ポーカーの交換が残ってる。先に決着をつけよう。");setCampTab("gamble");return}
 if(slotSpinning||diceRolling){campMsg("🎰 賭博の決着を待とう。");setCampTab("gamble");return}
@@ -1798,7 +1829,7 @@ setHint(G.stageHint);if(G.event)toast(G.event.name+" "+G.event.desc);
 updateHUD();
 });
 armConfirm($("campQuitBtn"),"本当にリタイアする？ もう一度タップでタイトルへ（記録は残る）",function(){toTitle()});
-$("endlessBtn").addEventListener("click",function(){openCamp()});
+$("endlessBtn").addEventListener("click",function(){if(!G||G.mode!=="ending")return;openCamp()});
 armConfirm($("endTitleBtn"),"本当にタイトルに戻る？ もう一度タップ（記録は残る）",function(){recordRun();toTitle()});
 armConfirm($("overTitleBtn"),"本当にタイトルに戻る？ もう一度タップ",function(){toTitle()});
 document.querySelectorAll("#campTabs button").forEach(function(b){b.addEventListener("click",function(){setCampTab(b.getAttribute("data-tab"));$("campScreen").scrollTop=0})});
@@ -1816,7 +1847,7 @@ renderPoker();
 $("pauseBtn").addEventListener("click",function(){
 if(!G||(G.mode!=="battle"&&G.mode!=="clearing"))return;
 joyEnd();
-paused=true;G.mode="pause";
+paused=true;G.modeBeforePause=G.mode;G.mode="pause";
 $("pStage").textContent=G.stage;
 $("pRemain").textContent=G.enemies.length+G.queue+(G.bossPending?1:0);
 $("pCaps").textContent=G.caps.toLocaleString();
@@ -1826,7 +1857,7 @@ $("pWomen").textContent=G.women;
 $("pGear").innerHTML="武器 <b>"+G.player.weapon.name+"</b>（1秒ダメ "+weaponDPS(G.player.weapon)+"）／ 防具 <b>"+G.player.armor.name+"</b>（防御 "+effDef()+"）";
 showScreen("pauseScreen");
 });
-$("resumeBtn").addEventListener("click",function(){paused=false;G.mode="battle";showScreen(null)});
+$("resumeBtn").addEventListener("click",function(){if(!G||G.mode!=="pause")return;paused=false;G.mode=(G.modeBeforePause==="clearing"&&!G.player.dead)?"clearing":"battle";showScreen(null)});
 armConfirm($("quitBtn"),"本当にリタイアする？ もう一度タップでタイトルへ",function(){paused=false;recordRun();toTitle()});
 var musicBtn=$("musicBtn");
 function syncMusicBtn(){musicBtn.classList.toggle("off",!bgm.on)}
