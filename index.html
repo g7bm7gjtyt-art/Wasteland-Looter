@@ -507,30 +507,132 @@ function saveRun(rec){var r=loadRuns();r.push(rec);if(r.length>60)r=r.slice(r.le
 function bestOf(key){var r=loadRuns(),b=0;for(var i=0;i<r.length;i++)if(r[i][key]>b)b=r[i][key];return b}
 
 /* ================= audio ================= */
-var AC=null;
-function audio(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&(AC.state==="suspended"||AC.state==="interrupted"))AC.resume();return AC}
-var audioWasAway=false;
-function resumeAudio(){
-var wasSuspended=AC&&(AC.state==="suspended"||AC.state==="interrupted");
-if(AC&&wasSuspended)AC.resume();
-if(!bgm.on)return;
-if(audioWasAway||wasSuspended){
-audioWasAway=false;
+/* Sound must survive iOS interruptions: the context can start suspended,
+   get "interrupted" by calls/other apps, die while the tab is away, or be
+   muted by the silent switch. Every tap, button and screen change re-checks
+   and revives it, a watchdog restarts a dead BGM scheduler, and a context
+   that refuses to resume after a tap is rebuilt from scratch. */
+var AC=null,audioUnlocked=false,audioWasAway=false,resumeFailed=false;
+var lastGestureAt=0,silentEl=null,silentUrl=null,noiseBuf=null,noiseBufCtx=null;
+var bgm={on:true,timer:null,step:0,gain:null};
+var campBgm={timer:null,step:0};
+var bgmKind="battle",bgmStarted=false;
+function setAudioSession(){try{if(navigator.audioSession&&navigator.audioSession.type!=="playback")navigator.audioSession.type="playback"}catch(e){}}
+function audioSessionIsPlayback(){try{return !!(navigator.audioSession&&navigator.audioSession.type==="playback")}catch(e){return false}}
+function silentWavUrl(){
+if(silentUrl)return silentUrl;
+var sr=8000,n=sr,buf=new ArrayBuffer(44+n),v=new DataView(buf),i;
+function wstr(off,s){for(var j=0;j<s.length;j++)v.setUint8(off+j,s.charCodeAt(j))}
+wstr(0,"RIFF");v.setUint32(4,36+n,true);wstr(8,"WAVE");wstr(12,"fmt ");
+v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+v.setUint32(24,sr,true);v.setUint32(28,sr,true);v.setUint16(32,1,true);v.setUint16(34,8,true);
+wstr(36,"data");v.setUint32(40,n,true);
+for(i=0;i<n;i++)v.setUint8(44+i,128);
+try{silentUrl=URL.createObjectURL(new Blob([buf],{type:"audio/wav"}))}catch(e){silentUrl=null}
+return silentUrl;
+}
+/* Older iOS without the Audio Session API mutes Web Audio with the silent
+   switch; a looping silent <audio> element switches the session to playback
+   so game sound is heard either way. Skipped when the API already did it. */
+function playSilentLoop(){
+setAudioSession();
+if(audioSessionIsPlayback())return;
+try{
+if(!silentEl){
+var url=silentWavUrl();if(!url)return;
+silentEl=document.createElement("audio");
+silentEl.src=url;silentEl.loop=true;silentEl.preload="auto";
+silentEl.setAttribute("playsinline","");silentEl.setAttribute("webkit-playsinline","");
+}
+if(silentEl.paused){var p=silentEl.play();if(p&&p.catch)p.catch(function(){})}
+}catch(e){}
+}
+function tryResume(ac){
+if(!ac||ac.state==="running")return;
+try{var p=ac.resume();if(p&&p.catch)p.catch(function(){})}catch(e){}
+}
+function audio(){
+setAudioSession();
+if(!AC){
+try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){AC=null}
+if(AC){
+audioUnlocked=false;
+try{AC.onstatechange=function(){
+if(AC&&AC.state==="running"){resumeFailed=false;syncBGM(audioWasAway);audioWasAway=false}
+}}catch(e){}
+}
+}
+tryResume(AC);
+return AC;
+}
+function unlockAudioBuffer(ac){
+if(audioUnlocked||!ac)return;
+try{var b=ac.createBuffer(1,1,ac.sampleRate),s=ac.createBufferSource();s.buffer=b;s.connect(ac.destination);s.start(0);audioUnlocked=true}catch(e){}
+}
+function rebuildAudio(){
+var old=AC;AC=null;bgm.gain=null;noiseBuf=null;noiseBufCtx=null;resumeFailed=false;audioUnlocked=false;
 stopBGM();stopCampBGM();
-if(G&&(G.mode==="camp"||G.mode==="ending"))startCampBGM();
-else if(G&&(G.mode==="battle"||G.mode==="clearing"||G.mode==="pause"))startBGM();
+try{if(old&&old.close)old.close()}catch(e){}
+audio();unlockAudioBuffer(AC);syncBGM(true);
 }
+function desiredBgmKind(){
+if(typeof G!=="undefined"&&G){
+if(G.mode==="camp"||G.mode==="ending")return "camp";
+if(G.mode==="battle"||G.mode==="clearing"||G.mode==="pause")return "battle";
 }
-document.addEventListener("visibilitychange",function(){if(document.hidden){audioWasAway=true;if(typeof saveGame==="function")saveGame()}else resumeAudio()});
+return null;
+}
+/* Make actual playback match bgm.on and the current screen. On title/game-over
+   screens whatever was playing keeps playing, as before. */
+function syncBGM(force){
+if(!bgm.on){stopBGM();stopCampBGM();return}
+if(!bgmStarted&&!desiredBgmKind())return;
+var kind=desiredBgmKind()||bgmKind;
+if(force){stopBGM();stopCampBGM()}
+if(kind==="camp"){if(bgm.timer)stopBGM();if(!campBgm.timer)startCampBGM()}
+else{if(campBgm.timer)stopCampBGM();if(!bgm.timer)startBGM()}
+}
+function kickAudio(gesture){
+if(gesture){
+lastGestureAt=Date.now();
+playSilentLoop();
+if(AC&&resumeFailed&&AC.state!=="running"){rebuildAudio();return}
+var ac=audio();unlockAudioBuffer(ac);
+if(ac&&ac.state!=="running"){
+setTimeout(function(){
+if(AC&&AC.state==="running")resumeFailed=false;
+else if(AC&&!document.hidden)resumeFailed=true;
+},350);
+}
+}else if(AC){
+tryResume(AC);
+}
+syncBGM(audioWasAway);
+if(AC&&AC.state==="running")audioWasAway=false;
+}
+function resumeAudio(){kickAudio(false)}
+document.addEventListener("visibilitychange",function(){
+if(document.hidden){audioWasAway=true;if(typeof saveGame==="function")saveGame()}
+else{playSilentLoop();kickAudio(false)}
+});
 window.addEventListener("focus",resumeAudio);
 window.addEventListener("pageshow",resumeAudio);
-window.addEventListener("pointerdown",resumeAudio,true);
-window.addEventListener("touchstart",resumeAudio,{capture:true,passive:true});
-window.addEventListener("keydown",resumeAudio,true);
-function beep(f,d,type,v,slide){var ac=audio();if(!ac)return;var o=ac.createOscillator(),g=ac.createGain();o.type=type||"square";o.frequency.setValueAtTime(f,ac.currentTime);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(20,f+slide),ac.currentTime+d);g.gain.setValueAtTime(v||0.05,ac.currentTime);g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+d);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}
-var noiseBuf=null;
-function noiseHit(dur,vol,cut){var ac=audio();if(!ac)return;if(!noiseBuf){noiseBuf=ac.createBuffer(1,ac.sampleRate*0.4,ac.sampleRate);var d=noiseBuf.getChannelData(0);for(var i=0;i<d.length;i++)d[i]=Math.random()*2-1}var s=ac.createBufferSource();s.buffer=noiseBuf;var f=ac.createBiquadFilter();f.type="lowpass";f.frequency.value=cut||1200;var g=ac.createGain();g.gain.setValueAtTime(vol,ac.currentTime);g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+dur);s.connect(f);f.connect(g);g.connect(ac.destination);s.start();s.stop(ac.currentTime+dur)}
-function gunThump(freq,dur,vol){var ac=audio();if(!ac)return;var o=ac.createOscillator(),g=ac.createGain();o.type="sine";o.frequency.setValueAtTime(freq,ac.currentTime);o.frequency.exponentialRampToValueAtTime(Math.max(30,freq*0.45),ac.currentTime+dur);g.gain.setValueAtTime(vol,ac.currentTime);g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+dur);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+dur)}
+window.addEventListener("pagehide",function(){audioWasAway=true});
+["pointerdown","touchstart","touchend","mousedown","click","keydown"].forEach(function(ev){
+window.addEventListener(ev,function(){kickAudio(true)},{capture:true,passive:true});
+});
+/* Watchdog: revive a dead scheduler / suspended context even without a tap. */
+setInterval(function(){
+if(document.hidden)return;
+if(AC&&AC.state==="running")resumeFailed=false;
+else if(AC)tryResume(AC);
+if(bgm.on)syncBGM(false);
+},1000);
+/* SFX are skipped while the context is not running: scheduling them on a
+   frozen clock would queue a burst that all plays at once on resume. */
+function beep(f,d,type,v,slide){var ac=audio();if(!ac||ac.state!=="running")return;var o=ac.createOscillator(),g=ac.createGain();o.type=type||"square";o.frequency.setValueAtTime(f,ac.currentTime);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(20,f+slide),ac.currentTime+d);g.gain.setValueAtTime(v||0.05,ac.currentTime);g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+d);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}
+function noiseHit(dur,vol,cut){var ac=audio();if(!ac||ac.state!=="running")return;if(!noiseBuf||noiseBufCtx!==ac){noiseBuf=ac.createBuffer(1,ac.sampleRate*0.4,ac.sampleRate);noiseBufCtx=ac;var d=noiseBuf.getChannelData(0);for(var i=0;i<d.length;i++)d[i]=Math.random()*2-1}var s=ac.createBufferSource();s.buffer=noiseBuf;var f=ac.createBiquadFilter();f.type="lowpass";f.frequency.value=cut||1200;var g=ac.createGain();g.gain.setValueAtTime(vol,ac.currentTime);g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+dur);s.connect(f);f.connect(g);g.connect(ac.destination);s.start();s.stop(ac.currentTime+dur)}
+function gunThump(freq,dur,vol){var ac=audio();if(!ac||ac.state!=="running")return;var o=ac.createOscillator(),g=ac.createGain();o.type="sine";o.frequency.setValueAtTime(freq,ac.currentTime);o.frequency.exponentialRampToValueAtTime(Math.max(30,freq*0.45),ac.currentTime+dur);g.gain.setValueAtTime(vol,ac.currentTime);g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+dur);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+dur)}
 var sfx={
 shootFor:function(w){switch(w.snd){
 case "shotgun":noiseHit(0.28,0.22,650);gunThump(120,0.24,0.16);noiseHit(0.1,0.1,1800);break;
@@ -550,19 +652,18 @@ hurt:function(){beep(140,0.12,"sawtooth",0.065,-70)},
 clear:function(){[523,659,784,1046].forEach(function(f,i){setTimeout(function(){beep(f,0.16,"square",0.05)},i*90)})},
 win:function(){[392,523,659,784,1046,1318].forEach(function(f,i){setTimeout(function(){beep(f,0.22,"triangle",0.06)},i*130)})}
 };
-var bgm={on:true,timer:null,step:0,gain:null};
-function bgmNote(freq,dur,type,vol){var ac=AC;if(!ac||!bgm.gain||ac.state!=="running")return;var t=ac.currentTime;var o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+0.03);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);o.connect(g);g.connect(bgm.gain);o.start(t);o.stop(t+dur+0.05)}
+function bgmNote(freq,dur,type,vol){var ac=AC;if(!ac||!bgm.gain||bgm.gain.context!==ac||ac.state!=="running")return;try{var t=ac.currentTime;var o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+0.03);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);o.connect(g);g.connect(bgm.gain);o.start(t);o.stop(t+dur+0.05)}catch(e){}}
 var BASSLINE=[55,0,55,55,0,65.41,0,55,0,49,0,49,58.27,0,82.41,0];
 var PADS=[[110,130.81,164.81],[87.31,110,130.81],[98,123.47,146.83],[110,130.81,164.81]];
 function bgmStep(){if(!bgm.on)return;var s=bgm.step%16,bar=Math.floor(bgm.step/16)%4;var b=BASSLINE[s];if(b)bgmNote(b,0.24,"triangle",0.15);if(s===0){var pad=PADS[bar];for(var i=0;i<pad.length;i++)bgmNote(pad[i],3.6,"sine",0.04)}bgm.step++}
-function startBGM(){stopCampBGM();var ac=audio();if(!ac||bgm.timer)return;if(!bgm.gain){bgm.gain=ac.createGain();bgm.gain.gain.value=0.55;bgm.gain.connect(ac.destination)}bgm.timer=setInterval(bgmStep,235)}
+function ensureBgmGain(ac){if(!bgm.gain||bgm.gain.context!==ac){bgm.gain=ac.createGain();bgm.gain.gain.value=0.55;bgm.gain.connect(ac.destination)}}
+function startBGM(){stopCampBGM();bgmKind="battle";if(!bgm.on)return;bgmStarted=true;var ac=audio();if(!ac||bgm.timer)return;ensureBgmGain(ac);bgm.timer=setInterval(bgmStep,235)}
 function stopBGM(){if(bgm.timer){clearInterval(bgm.timer);bgm.timer=null}}
 /* ---- camp BGM: calm, slow pads + gentle pluck melody ---- */
-var campBgm={timer:null,step:0};
 var CAMP_CHORDS=[[220,261.63,329.63],[174.61,220,261.63],[196,246.94,293.66],[164.81,196,246.94,293.66]];
 var CAMP_MELODY=[440,0,523.25,0,659.25,0,523.25,0, 349.17,0,440,0,523.25,0,440,0, 392,0,493.88,0,587.33,0,493.88,0, 329.63,0,392,0,493.88,0,0,0];
 function campBgmStep(){if(!bgm.on)return;var s=campBgm.step%32,bar=Math.floor(s/8)%4;if(s%8===0){var pad=CAMP_CHORDS[bar];for(var i=0;i<pad.length;i++)bgmNote(pad[i],3.8,"sine",0.035);bgmNote(pad[0]/2,3.8,"triangle",0.05)}var m=CAMP_MELODY[s];if(m&&(s%2===0))bgmNote(m,0.9,"triangle",0.045);campBgm.step++}
-function startCampBGM(){stopBGM();var ac=audio();if(!ac||campBgm.timer)return;if(!bgm.gain){bgm.gain=ac.createGain();bgm.gain.gain.value=0.55;bgm.gain.connect(ac.destination)}campBgm.timer=setInterval(campBgmStep,460)}
+function startCampBGM(){stopBGM();bgmKind="camp";if(!bgm.on)return;bgmStarted=true;var ac=audio();if(!ac||campBgm.timer)return;ensureBgmGain(ac);campBgm.timer=setInterval(campBgmStep,460)}
 function stopCampBGM(){if(campBgm.timer){clearInterval(campBgm.timer);campBgm.timer=null}}
 
 /* ================= data ================= */
@@ -1131,7 +1232,7 @@ function showCombo(){var el=$("combo");el.textContent=G.combo+" 連続撃破！"
 var hintTimer=null;
 function setHint(msg,sticky){var h=$("hint");h.textContent=msg;h.classList.add("on");clearTimeout(hintTimer);hintTimer=setTimeout(function(){h.classList.remove("on")},sticky?2800:3600)}
 var confirmEpoch=0,inputDown=false,inputOnCanvas=false,swallowNextClick=false;
-function showScreen(id){var ss=document.querySelectorAll(".screen");for(var i=0;i<ss.length;i++)ss[i].classList.remove("on");if(id)$(id).classList.add("on");confirmEpoch++;if(inputDown&&inputOnCanvas)swallowNextClick=true}
+function showScreen(id){var ss=document.querySelectorAll(".screen");for(var i=0;i<ss.length;i++)ss[i].classList.remove("on");if(id)$(id).classList.add("on");confirmEpoch++;if(inputDown&&inputOnCanvas)swallowNextClick=true;kickAudio(false)}
 /* Click-through guard: if a touch/mouse press began on the game canvas and a
    screen (camp / pause / game over / ending) appears under the still-held
    finger, the click synthesized when the finger lifts would land on whatever
@@ -2186,8 +2287,8 @@ showScreen("pauseScreen");
 $("resumeBtn").addEventListener("click",function(){if(!G||G.mode!=="pause")return;paused=false;G.mode=(G.modeBeforePause==="clearing"&&!G.player.dead)?"clearing":"battle";showScreen(null)});
 armConfirm($("quitBtn"),"本当にリタイアする？ もう一度タップでタイトルへ",function(){paused=false;recordRun();toTitle()});
 var musicBtn=$("musicBtn");
-function syncMusicBtn(){musicBtn.classList.toggle("off",!bgm.on)}
-musicBtn.addEventListener("click",function(){bgm.on=!bgm.on;if(bgm.on){if(G&&(G.mode==="camp"||G.mode==="ending"))startCampBGM();else startBGM()}else{stopBGM();stopCampBGM()}syncMusicBtn()});
+function syncMusicBtn(){musicBtn.classList.toggle("off",!bgm.on);musicBtn.setAttribute("aria-pressed",bgm.on?"true":"false")}
+musicBtn.addEventListener("click",function(){bgm.on=!bgm.on;if(bgm.on){bgmStarted=true;kickAudio(true);syncBGM(true)}else{stopBGM();stopCampBGM()}syncMusicBtn()});
 syncMusicBtn();
 refreshBestLine();refreshContinueBtn();renderModeSelect();
 </script>
