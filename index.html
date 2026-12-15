@@ -1855,7 +1855,7 @@ function campMsg(msg){$("campMsg").innerHTML=msg}
 function itemRow(ic,name,small,btnText,disabled,ownedCls){
 return '<div class="item"><span class="ic">'+ic+'</span><span class="tx"><b>'+name+'</b><small>'+small+'</small></span><button type="button" class="buy '+(ownedCls||"")+'" '+(disabled?"disabled":"")+'>'+btnText+'</button></div>';
 }
-var campTab="weapon",campVisited={},npcIdx=0;
+var campTab="weapon",npcIdx=0;
 function renderCampNPC(){
 if(!G)return;
 var npc=NPCS[npcIdx%NPCS.length];
@@ -1865,23 +1865,25 @@ if(G.diff==="nightmare")line+=" （……NIGHTMAREの荒野は、空気まで重
 else if(G.diff==="hard")line+=" （HARDの荒野は手強い。気をつけて）";
 $("npcLine").textContent=line;
 }
-function setCampTab(tab,byUser){
+function setCampTab(tab){
 campTab=tab;
-if(byUser)campVisited[tab]=true;
 updateCampBadges();
 document.querySelectorAll("#campTabs button").forEach(function(b){b.classList.toggle("sel",b.getAttribute("data-tab")===tab)});
 document.querySelectorAll(".camp-pane").forEach(function(pn){pn.classList.toggle("on",pn.getAttribute("data-pane")===tab)});
 }
 function catalogTier(catalog,name){for(var i=0;i<catalog.length;i++)if(catalog[i].name===name)return catalog[i].tier;return 1}
-/* NEW! means "something genuinely better/new is buyable right now":
-   weapons/armor only count tiers ABOVE the equipped tier (a lower tier
+/* NEW! final spec, same for every tab: it shows exactly while something
+   genuinely better/new is buyable right now, and for no other reason.
+   Weapons/armor only count tiers ABOVE the equipped tier (a lower tier
    with higher DPS, e.g. laser rifle 138 vs heavy SMG 133, is not new),
    and only when that higher tier is already unlocked by stage progress
    AND affordable. Weapon mods are NOT part of the weapon badge: they
    unlock earlier than the next weapon tier, so counting them lit NEW!
    while the equipped weapon was already the latest available one.
-   Once the player opens a tab in this camp, its badge clears, and the
-   tab currently on screen never shows NEW! (its list is already visible). */
+   There is no "read" state: opening a tab never clears its badge, and
+   the tab currently on screen shows NEW! too. The badge disappears only
+   when the condition itself goes away (bought it, or can no longer
+   afford it). */
 function campBadgeState(){
 var p=G.player,next=G.stage+1;
 var wTier=catalogTier(WEAPON_CATALOG,p.weapon.name),aTier=catalogTier(ARMOR_CATALOG,p.armor.name);
@@ -1897,7 +1899,7 @@ gamble:false,women:false
 function updateCampBadges(){
 if(!G)return;
 var has=campBadgeState();
-document.querySelectorAll("#campTabs button").forEach(function(b){var t=b.getAttribute("data-tab");b.classList.toggle("has-new",!!has[t]&&!campVisited[t]&&t!==campTab)});
+document.querySelectorAll("#campTabs button").forEach(function(b){var t=b.getAttribute("data-tab");b.classList.toggle("has-new",!!has[t])});
 }
 /* ---- autosave: checkpoint is always the latest camp ---- */
 var SAVE_KEY="wasteland-looter-save-v1";
@@ -1957,7 +1959,6 @@ var nextSt=G.stage+1;
 $("campSub").textContent=(G.diff!=="normal"?"【"+diffDef().name+"】":"")+(G.daily?"📅 "+G.daily.name+"（"+G.daily.desc+"）／":"")+(G.stage===0?"荒野の入口のキャンプ。買い物を済ませたら STAGE 1 へ。ラスボスは STAGE 100。":("STAGE "+G.stage+" 制圧済み！ 体力は全快した。買い物を済ませたら STAGE "+nextSt+" へ。"))+(nextSt%5===0?" ⚠ 次はボス戦 ― ボスを倒すまでクリアにならない（まだ倒していない）。":(G.stage>0&&G.stage<100?"（ラスボスは STAGE 100）":""));
 var story=storyFor(G.stage),cs2=$("campStory");
 if(story){cs2.innerHTML="<b>― 物語 ―</b><br>"+story;cs2.classList.add("on")}else cs2.classList.remove("on");
-campVisited={};
 npcIdx=irand(0,NPCS.length-1);
 setCampTab("weapon");
 $("slotMsg").textContent="";
@@ -2109,7 +2110,7 @@ renderCamp();
 }
 },80);
 }
-function renderCampWalletOnly(){$("campCaps").textContent=G.caps.toLocaleString()}
+function renderCampWalletOnly(){$("campCaps").textContent=G.caps.toLocaleString();updateCampBadges()}
 
 /* poker: 5-card draw */
 var poker={phase:"idle",bet:0,hand:[],held:[false,false,false,false,false],deck:[]};
@@ -2383,7 +2384,7 @@ armConfirm($("campQuitBtn"),"本当にリタイアする？ もう一度タッ�
 $("endlessBtn").addEventListener("click",function(){if(!G||G.mode!=="ending")return;openCamp()});
 armConfirm($("endTitleBtn"),"本当にタイトルに戻る？ もう一度タップ（記録は残る）",function(){recordRun();toTitle()});
 armConfirm($("overTitleBtn"),"本当にタイトルに戻る？ もう一度タップ",function(){toTitle()});
-document.querySelectorAll("#campTabs button").forEach(function(b){b.addEventListener("click",function(){setCampTab(b.getAttribute("data-tab"),true);$("campScreen").scrollTop=0})});
+document.querySelectorAll("#campTabs button").forEach(function(b){b.addEventListener("click",function(){setCampTab(b.getAttribute("data-tab"));$("campScreen").scrollTop=0})});
 $("continueBtn").addEventListener("click",continueGame);
 $("slotBet50").addEventListener("click",function(){spinSlot(50)});
 $("slotBet150").addEventListener("click",function(){spinSlot(150)});
