@@ -507,17 +507,28 @@ function saveRun(rec){var r=loadRuns();r.push(rec);if(r.length>60)r=r.slice(r.le
 function bestOf(key){var r=loadRuns(),b=0;for(var i=0;i<r.length;i++)if(r[i][key]>b)b=r[i][key];return b}
 
 /* ================= audio ================= */
-/* Sound must survive iOS interruptions: the context can start suspended,
-   get "interrupted" by calls/other apps, die while the tab is away, or be
-   muted by the silent switch. Every tap, button and screen change re-checks
-   and revives it, a watchdog restarts a dead BGM scheduler, and a context
-   that refuses to resume after a tap is rebuilt from scratch. */
+/* Sound must survive iOS interruptions: switching to another app can leave
+   the context "interrupted", suspended, closed, or even "running" with a
+   frozen clock and no audible output, and the audio session itself can be
+   deactivated by the other app. Recovery is layered:
+   - leaving (hidden/pagehide/blur/freeze) is remembered;
+   - returning (visible/pageshow/focus/resume) retries resume + session
+     re-activation + BGM scheduler restart several times over ~1.6s, and
+     rebuilds the context if it still refuses to run;
+   - the FIRST tap after returning rebuilds a non-running context right
+     inside the gesture (no waiting for a second tap);
+   - a watchdog detects a frozen clock / long non-running state and marks
+     the context for rebuild.
+   All sound is synthesized, so rebuilding loses nothing. */
 var AC=null,audioUnlocked=false,audioWasAway=false,resumeFailed=false;
+var audioNeedsRebuild=false,audioEverRan=false,lastRebuildAt=0,returnedAt=0;
+var notRunningSince=0,clockCtx=null,clockSample=null,clockSampleAt=0;
+var resumePendingCtx=null,resumePendingAt=0,recoveryTimers=[];
 var lastGestureAt=0,silentEl=null,silentUrl=null,noiseBuf=null,noiseBufCtx=null;
 var bgm={on:true,timer:null,step:0,gain:null};
 var campBgm={timer:null,step:0};
 var bgmKind="battle",bgmStarted=false;
-function setAudioSession(){try{if(navigator.audioSession&&navigator.audioSession.type!=="playback")navigator.audioSession.type="playback"}catch(e){}}
+function setAudioSession(force){try{if(navigator.audioSession&&(force||navigator.audioSession.type!=="playback"))navigator.audioSession.type="playback"}catch(e){}}
 function audioSessionIsPlayback(){try{return !!(navigator.audioSession&&navigator.audioSession.type==="playback")}catch(e){return false}}
 function silentWavUrl(){
 if(silentUrl)return silentUrl;
@@ -533,10 +544,14 @@ return silentUrl;
 }
 /* Older iOS without the Audio Session API mutes Web Audio with the silent
    switch; a looping silent <audio> element switches the session to playback
-   so game sound is heard either way. Skipped when the API already did it. */
-function playSilentLoop(){
-setAudioSession();
-if(audioSessionIsPlayback())return;
+   so game sound is heard either way. Normally skipped when the API already
+   did it, but after an interruption replaying it (force) is what reactivates
+   a session another app took over, so recovery always replays/creates it
+   once sound has started. It is paused while the page is away so it never
+   plays behind another app. */
+function playSilentLoop(force){
+setAudioSession(force);
+if(!force&&!silentEl&&audioSessionIsPlayback())return;
 try{
 if(!silentEl){
 var url=silentWavUrl();if(!url)return;
@@ -547,18 +562,40 @@ silentEl.setAttribute("playsinline","");silentEl.setAttribute("webkit-playsinlin
 if(silentEl.paused){var p=silentEl.play();if(p&&p.catch)p.catch(function(){})}
 }catch(e){}
 }
+function pauseSilentLoop(){try{if(silentEl&&!silentEl.paused)silentEl.pause()}catch(e){}}
+function markAudioRunning(){
+audioEverRan=true;resumeFailed=false;audioNeedsRebuild=false;notRunningSince=0;
+}
 function tryResume(ac){
-if(!ac||ac.state==="running")return;
-try{var p=ac.resume();if(p&&p.catch)p.catch(function(){})}catch(e){}
+if(!ac)return;
+if(ac.state==="running"){markAudioRunning();return}
+if(ac.state==="closed"){audioNeedsRebuild=true;return}
+var now=Date.now();
+if(resumePendingCtx===ac&&now-resumePendingAt<1200)return;
+resumePendingCtx=ac;resumePendingAt=now;
+try{
+var p=ac.resume();
+if(p&&p.then)p.then(function(){
+if(resumePendingCtx===ac)resumePendingCtx=null;
+if(ac===AC&&ac.state==="running"){markAudioRunning();syncBGM(audioWasAway);audioWasAway=false}
+else if(ac===AC&&!document.hidden){resumeFailed=true;audioNeedsRebuild=true}
+},function(){
+if(resumePendingCtx===ac)resumePendingCtx=null;
+if(ac===AC&&!document.hidden){resumeFailed=true;audioNeedsRebuild=true}
+});
+}catch(e){resumePendingCtx=null;resumeFailed=true;audioNeedsRebuild=true}
 }
 function audio(){
-setAudioSession();
+setAudioSession(false);
 if(!AC){
 try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){AC=null}
 if(AC){
-audioUnlocked=false;
-try{AC.onstatechange=function(){
-if(AC&&AC.state==="running"){resumeFailed=false;syncBGM(audioWasAway);audioWasAway=false}
+audioUnlocked=false;clockCtx=null;clockSample=null;
+var ctx=AC;
+try{ctx.onstatechange=function(){
+if(ctx!==AC)return;
+if(ctx.state==="running"){markAudioRunning();syncBGM(audioWasAway);audioWasAway=false}
+else if(ctx.state==="interrupted"||ctx.state==="closed"){resumeFailed=true;audioNeedsRebuild=true}
 }}catch(e){}
 }
 }
@@ -569,11 +606,18 @@ function unlockAudioBuffer(ac){
 if(audioUnlocked||!ac)return;
 try{var b=ac.createBuffer(1,1,ac.sampleRate),s=ac.createBufferSource();s.buffer=b;s.connect(ac.destination);s.start(0);audioUnlocked=true}catch(e){}
 }
+/* Replace a dead context. Flags stay set until the new context is actually
+   observed running, so a rebuild outside a gesture that starts suspended
+   still gets rebuilt again inside the next tap. */
 function rebuildAudio(){
-var old=AC;AC=null;bgm.gain=null;noiseBuf=null;noiseBufCtx=null;resumeFailed=false;audioUnlocked=false;
+var old=AC;AC=null;bgm.gain=null;noiseBuf=null;noiseBufCtx=null;audioUnlocked=false;
+resumePendingCtx=null;clockCtx=null;clockSample=null;lastRebuildAt=Date.now();
 stopBGM();stopCampBGM();
-try{if(old&&old.close)old.close()}catch(e){}
+try{if(old&&old.close){var cp=old.close();if(cp&&cp.catch)cp.catch(function(){})}}catch(e){}
+setAudioSession(true);
 audio();unlockAudioBuffer(AC);syncBGM(true);
+if(AC&&AC.state==="running"){markAudioRunning();audioWasAway=false}
+else{resumeFailed=true;audioNeedsRebuild=true}
 }
 function desiredBgmKind(){
 if(typeof G!=="undefined"&&G){
@@ -595,37 +639,110 @@ else{if(campBgm.timer)stopCampBGM();if(!bgm.timer)startBGM()}
 function kickAudio(gesture){
 if(gesture){
 lastGestureAt=Date.now();
-playSilentLoop();
-if(AC&&resumeFailed&&AC.state!=="running"){rebuildAudio();return}
-var ac=audio();unlockAudioBuffer(ac);
-if(ac&&ac.state!=="running"){
-setTimeout(function(){
-if(AC&&AC.state==="running")resumeFailed=false;
-else if(AC&&!document.hidden)resumeFailed=true;
-},350);
-}
-}else if(AC){
+var wasAway=audioWasAway;
+playSilentLoop(wasAway||audioNeedsRebuild||resumeFailed);
+/* First tap after returning (or after a known failure): if the context is
+   not running, rebuild it now, inside this gesture, instead of trying a
+   resume that iOS may silently ignore and waiting for another tap. The
+   cooldown stops touchstart+touchend+click of one tap rebuilding thrice;
+   those later events still resume() the fresh context inside a gesture. */
+if(AC&&AC.state!=="running"&&(wasAway||audioNeedsRebuild||resumeFailed||AC.state==="closed"||AC.state==="interrupted")){
+if(Date.now()-lastRebuildAt>900){rebuildAudio();playSilentLoop(true);return}
 tryResume(AC);
 }
-syncBGM(audioWasAway);
-if(AC&&AC.state==="running")audioWasAway=false;
+var ac=audio();unlockAudioBuffer(ac);
+if(ac&&ac.state!=="running"){
+var ctx=ac;
+setTimeout(function(){
+if(AC!==ctx||document.hidden)return;
+if(ctx.state==="running"){markAudioRunning();audioWasAway=false}
+else{resumeFailed=true;audioNeedsRebuild=true;
+if(Date.now()-lastRebuildAt>900)rebuildAudio()}
+},350);
 }
-function resumeAudio(){kickAudio(false)}
-document.addEventListener("visibilitychange",function(){
-if(document.hidden){audioWasAway=true;if(typeof saveGame==="function")saveGame()}
-else{playSilentLoop();kickAudio(false)}
+syncBGM(wasAway);
+if(AC&&AC.state==="running"){markAudioRunning();audioWasAway=false}
+}else if(AC){
+tryResume(AC);
+syncBGM(audioWasAway);
+if(AC.state==="running")audioWasAway=false;
+}
+}
+function clearRecoveryTimers(){for(var i=0;i<recoveryTimers.length;i++)clearTimeout(recoveryTimers[i]);recoveryTimers=[]}
+/* Returning from another app: iOS may need a moment before the session is
+   ours again, so retry over ~1.6s. The first attempt force-restarts the
+   BGM scheduler (its interval may have been throttled/killed while away);
+   later attempts only resume/rebuild if sound is still not running, so a
+   healthy return is not stuttered by repeated restarts. If it still will
+   not run, audioNeedsRebuild makes the first tap rebuild in-gesture. */
+function recoverAudio(){
+if(document.hidden)return;
+returnedAt=Date.now();
+clearRecoveryTimers();
+[0,120,350,800,1600].forEach(function(delay,idx){
+recoveryTimers.push(setTimeout(function(){
+if(document.hidden)return;
+setAudioSession(true);
+if(bgmStarted||AC)playSilentLoop(true);
+if(!AC)return;
+if(AC.state==="running"){markAudioRunning();if(idx===0)syncBGM(true);else syncBGM(false);audioWasAway=false;return}
+tryResume(AC);
+syncBGM(idx===0);
+if(delay>=800){resumeFailed=true;audioNeedsRebuild=true}
+if(delay>=1600&&AC&&AC.state!=="running"&&Date.now()-lastRebuildAt>900)rebuildAudio();
+},delay));
 });
-window.addEventListener("focus",resumeAudio);
-window.addEventListener("pageshow",resumeAudio);
-window.addEventListener("pagehide",function(){audioWasAway=true});
-["pointerdown","touchstart","touchend","mousedown","click","keydown"].forEach(function(ev){
+}
+function markAudioAway(){
+audioWasAway=true;clearRecoveryTimers();pauseSilentLoop();clockCtx=null;clockSample=null;
+}
+document.addEventListener("visibilitychange",function(){
+if(document.hidden){markAudioAway();if(typeof saveGame==="function")saveGame()}
+else recoverAudio();
+});
+window.addEventListener("focus",function(){if(audioWasAway)recoverAudio();else kickAudio(false)});
+window.addEventListener("blur",function(){audioWasAway=true});
+window.addEventListener("pageshow",recoverAudio);
+window.addEventListener("pagehide",markAudioAway);
+document.addEventListener("freeze",markAudioAway);
+document.addEventListener("resume",recoverAudio);
+/* Newer Safari reports the session itself being interrupted by other apps. */
+try{
+if(navigator.audioSession&&"onstatechange" in navigator.audioSession){
+navigator.audioSession.onstatechange=function(){
+try{
+var st=navigator.audioSession.state;
+if((st==="interrupted"||st==="inactive")&&!document.hidden&&(bgmStarted||audioEverRan)){audioWasAway=true;recoverAudio()}
+else if(st==="active"&&!document.hidden)kickAudio(false);
+}catch(e){}
+};
+}
+}catch(e){}
+["pointerdown","pointerup","touchstart","touchend","mousedown","click","keydown"].forEach(function(ev){
 window.addEventListener(ev,function(){kickAudio(true)},{capture:true,passive:true});
 });
-/* Watchdog: revive a dead scheduler / suspended context even without a tap. */
+/* Watchdog: revive a dead scheduler / suspended context even without a tap,
+   and catch the iOS case where state says "running" but the clock is frozen
+   and nothing is audible. */
 setInterval(function(){
-if(document.hidden)return;
-if(AC&&AC.state==="running")resumeFailed=false;
-else if(AC)tryResume(AC);
+if(document.hidden||!AC)return;
+var now=Date.now();
+if(AC.state==="running"){
+var ct=AC.currentTime;
+if(clockCtx===AC&&clockSample!==null&&now-clockSampleAt>=900&&ct-clockSample<0.05){
+resumeFailed=true;audioNeedsRebuild=true;tryResume(AC);
+if((bgmStarted||audioEverRan)&&now-lastRebuildAt>1500)rebuildAudio();
+}else{
+markAudioRunning();audioWasAway=false;
+if(silentEl&&silentEl.paused&&(bgmStarted||audioEverRan))playSilentLoop(true);
+}
+clockCtx=AC;clockSample=AC?AC.currentTime:null;clockSampleAt=now;
+}else{
+clockCtx=null;clockSample=null;
+if(!notRunningSince)notRunningSince=now;
+tryResume(AC);
+if(now-notRunningSince>2000&&(bgmStarted||audioEverRan)){resumeFailed=true;audioNeedsRebuild=true}
+}
 if(bgm.on)syncBGM(false);
 },1000);
 /* SFX are skipped while the context is not running: scheduling them on a
@@ -656,14 +773,16 @@ function bgmNote(freq,dur,type,vol){var ac=AC;if(!ac||!bgm.gain||bgm.gain.contex
 var BASSLINE=[55,0,55,55,0,65.41,0,55,0,49,0,49,58.27,0,82.41,0];
 var PADS=[[110,130.81,164.81],[87.31,110,130.81],[98,123.47,146.83],[110,130.81,164.81]];
 function bgmStep(){if(!bgm.on)return;var s=bgm.step%16,bar=Math.floor(bgm.step/16)%4;var b=BASSLINE[s];if(b)bgmNote(b,0.24,"triangle",0.15);if(s===0){var pad=PADS[bar];for(var i=0;i<pad.length;i++)bgmNote(pad[i],3.6,"sine",0.04)}bgm.step++}
-function ensureBgmGain(ac){if(!bgm.gain||bgm.gain.context!==ac){bgm.gain=ac.createGain();bgm.gain.gain.value=0.55;bgm.gain.connect(ac.destination)}}
-function startBGM(){stopCampBGM();bgmKind="battle";if(!bgm.on)return;bgmStarted=true;var ac=audio();if(!ac||bgm.timer)return;ensureBgmGain(ac);bgm.timer=setInterval(bgmStep,235)}
+function ensureBgmGain(ac){if(!bgm.gain||bgm.gain.context!==ac){bgm.gain=ac.createGain();bgm.gain.connect(ac.destination)}try{bgm.gain.gain.value=0.55}catch(e){}}
+/* Step once immediately so (re)started music is audible at once instead of
+   after the first interval tick. */
+function startBGM(){stopCampBGM();bgmKind="battle";if(!bgm.on)return;bgmStarted=true;var ac=audio();if(!ac||bgm.timer)return;ensureBgmGain(ac);bgm.timer=setInterval(bgmStep,235);bgmStep()}
 function stopBGM(){if(bgm.timer){clearInterval(bgm.timer);bgm.timer=null}}
 /* ---- camp BGM: calm, slow pads + gentle pluck melody ---- */
 var CAMP_CHORDS=[[220,261.63,329.63],[174.61,220,261.63],[196,246.94,293.66],[164.81,196,246.94,293.66]];
 var CAMP_MELODY=[440,0,523.25,0,659.25,0,523.25,0, 349.17,0,440,0,523.25,0,440,0, 392,0,493.88,0,587.33,0,493.88,0, 329.63,0,392,0,493.88,0,0,0];
 function campBgmStep(){if(!bgm.on)return;var s=campBgm.step%32,bar=Math.floor(s/8)%4;if(s%8===0){var pad=CAMP_CHORDS[bar];for(var i=0;i<pad.length;i++)bgmNote(pad[i],3.8,"sine",0.035);bgmNote(pad[0]/2,3.8,"triangle",0.05)}var m=CAMP_MELODY[s];if(m&&(s%2===0))bgmNote(m,0.9,"triangle",0.045);campBgm.step++}
-function startCampBGM(){stopBGM();bgmKind="camp";if(!bgm.on)return;bgmStarted=true;var ac=audio();if(!ac||campBgm.timer)return;ensureBgmGain(ac);campBgm.timer=setInterval(campBgmStep,460)}
+function startCampBGM(){stopBGM();bgmKind="camp";if(!bgm.on)return;bgmStarted=true;var ac=audio();if(!ac||campBgm.timer)return;ensureBgmGain(ac);campBgm.timer=setInterval(campBgmStep,460);campBgmStep()}
 function stopCampBGM(){if(campBgm.timer){clearInterval(campBgm.timer);campBgm.timer=null}}
 
 /* ================= data ================= */
@@ -1748,21 +1867,26 @@ $("npcLine").textContent=line;
 }
 function setCampTab(tab,byUser){
 campTab=tab;
-if(byUser){campVisited[tab]=true;updateCampBadges()}
+if(byUser)campVisited[tab]=true;
+updateCampBadges();
 document.querySelectorAll("#campTabs button").forEach(function(b){b.classList.toggle("sel",b.getAttribute("data-tab")===tab)});
 document.querySelectorAll(".camp-pane").forEach(function(pn){pn.classList.toggle("on",pn.getAttribute("data-pane")===tab)});
 }
 function catalogTier(catalog,name){for(var i=0;i<catalog.length;i++)if(catalog[i].name===name)return catalog[i].tier;return 1}
 /* NEW! means "something genuinely better/new is buyable right now":
    weapons/armor only count tiers ABOVE the equipped tier (a lower tier
-   with higher DPS, e.g. laser rifle 138 vs heavy SMG 133, is not new).
-   Once the player opens a tab in this camp, its badge clears. */
+   with higher DPS, e.g. laser rifle 138 vs heavy SMG 133, is not new),
+   and only when that higher tier is already unlocked by stage progress
+   AND affordable. Weapon mods are NOT part of the weapon badge: they
+   unlock earlier than the next weapon tier, so counting them lit NEW!
+   while the equipped weapon was already the latest available one.
+   Once the player opens a tab in this camp, its badge clears, and the
+   tab currently on screen never shows NEW! (its list is already visible). */
 function campBadgeState(){
 var p=G.player,next=G.stage+1;
 var wTier=catalogTier(WEAPON_CATALOG,p.weapon.name),aTier=catalogTier(ARMOR_CATALOG,p.armor.name);
 return {
-weapon:WEAPON_CATALOG.some(function(w){return w.tier>wTier&&next>=(w.unlock||1)&&G.caps>=w.price})||
-MODS.some(function(m){return !(p.mods&&(m.element?!!p.mods.element:p.mods[m.id]))&&next>=(m.unlock||1)&&G.caps>=m.price}),
+weapon:WEAPON_CATALOG.some(function(w){return w.tier>wTier&&next>=(w.unlock||1)&&G.caps>=w.price}),
 armor:ARMOR_CATALOG.some(function(a){return a.tier>aTier&&next>=(a.unlock||1)&&G.caps>=a.price}),
 ability:ABILITIES.some(function(a){return G.caps>=Math.round(a.base*Math.pow(a.grow,abilityLv[a.id]))}),
 special:SPECIALS.some(function(sp){return !p.specials[sp.id]&&next>=(sp.unlock||1)&&G.caps>=sp.price}),
@@ -1773,7 +1897,7 @@ gamble:false,women:false
 function updateCampBadges(){
 if(!G)return;
 var has=campBadgeState();
-document.querySelectorAll("#campTabs button").forEach(function(b){var t=b.getAttribute("data-tab");b.classList.toggle("has-new",!!has[t]&&!campVisited[t])});
+document.querySelectorAll("#campTabs button").forEach(function(b){var t=b.getAttribute("data-tab");b.classList.toggle("has-new",!!has[t]&&!campVisited[t]&&t!==campTab)});
 }
 /* ---- autosave: checkpoint is always the latest camp ---- */
 var SAVE_KEY="wasteland-looter-save-v1";
